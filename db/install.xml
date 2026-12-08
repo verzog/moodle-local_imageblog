@@ -251,5 +251,40 @@
       </INDEXES>
     </TABLE>
 
+    <TABLE NAME="local_imageblog_categories" COMMENT="Two-level category/subcategory taxonomy for posts">
+      <FIELDS>
+        <FIELD NAME="id"           TYPE="int"  LENGTH="10"  NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="name"         TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="parentid"     TYPE="int"  LENGTH="10"  NOTNULL="false" SEQUENCE="false" COMMENT="Parent category id; null for a top-level category"/>
+        <FIELD NAME="sortorder"    TYPE="int"  LENGTH="10"  NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="sourcesystem" TYPE="char" LENGTH="20"  NOTNULL="false" SEQUENCE="false" COMMENT="Source system for imported categories, e.g. imis"/>
+        <FIELD NAME="sourcekey"    TYPE="char" LENGTH="64"  NOTNULL="false" SEQUENCE="false" COMMENT="Source key (iMIS CategoryKey or SubcategoryKey)"/>
+        <FIELD NAME="timemodified" TYPE="int"  LENGTH="10"  NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="idx_catsource" UNIQUE="false" FIELDS="sourcesystem, sourcekey"/>
+        <INDEX NAME="idx_parent" UNIQUE="false" FIELDS="parentid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_imageblog_post_categories" COMMENT="Links a post to its categories/subcategories">
+      <FIELDS>
+        <FIELD NAME="id"         TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="postid"     TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="categoryid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_post" TYPE="foreign" FIELDS="postid" REFTABLE="local_imageblog_posts" REFFIELDS="id"/>
+        <KEY NAME="fk_category" TYPE="foreign" FIELDS="categoryid" REFTABLE="local_imageblog_categories" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="idx_post_category" UNIQUE="true" FIELDS="postid, categoryid"/>
+      </INDEXES>
+    </TABLE>
+
   </TABLES>
 </XMLDB>

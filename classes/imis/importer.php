@@ -24,6 +24,7 @@
 
 namespace local_imageblog\imis;
 
+use local_imageblog\category;
 use local_imageblog\post;
 use local_imageblog\post_type;
 use local_imageblog\taxonomy;
@@ -34,8 +35,9 @@ use local_imageblog\taxonomy;
  * so a re-run skips unchanged posts and updates changed ones. A post that carries a Conclusion
  * (a solution with a reveal time) is imported as a Case Study; the rest as ordinary Blog Posts.
  * Imported posts are flagged members-only. The post's pictures are copied from the iMIS site into
- * Image blog's own file storage ({@see media}); comments, categories and CPD are handled by later
- * increments. This increment brings in the posts, their tags, their template label and pictures.
+ * Image blog's own file storage ({@see media}), and its iMIS Category and Subcategory are brought in
+ * as a two-level taxonomy ({@see category}) and linked to the post; comments and CPD are handled by
+ * later increments. This increment brings in the posts, their tags, categories, template and pictures.
  */
 class importer {
     /** @var string The source-system marker stored on imported posts. */
@@ -61,6 +63,9 @@ class importer {
 
     /** @var array[] Template name => its distinguishing block ids. */
     private array $templates = [];
+
+    /** @var array[] Local category ids keyed by iMIS source key: ['cat' => [key => id], 'sub' => [key => id]]. */
+    private array $categories = ['cat' => [], 'sub' => []];
 
     /** @var int The user posts are attributed to when the iMIS author has no Moodle account. */
     private int $fallbackauthorid;
@@ -122,6 +127,9 @@ class importer {
         };
         $report = ['read' => 0, 'created' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0, 'notes' => []];
         $this->templates = $this->load_templates();
+        // Upsert the category tree once up front, so each post can be linked by its source keys. In
+        // dry-run we write nothing and leave the map empty (one() returns before any linking anyway).
+        $this->categories = $this->dryrun ? ['cat' => [], 'sub' => []] : $this->load_categories();
         $count = 0;
         foreach ($this->client->fetch_posts() as $row) {
             if ($this->limit !== null && $count >= $this->limit) {
@@ -211,6 +219,7 @@ class importer {
                 $postid = (int)$DB->insert_record('local_imageblog_posts', $record);
             }
             post::set_taxonomy($postid, $tagids, []);
+            category::set_for_post($postid, $this->post_category_ids($meta));
             $transaction->allow_commit();
         } catch (\Throwable $e) {
             $transaction->rollback($e);
@@ -550,6 +559,66 @@ class importer {
             }
         }
         return block_converter::unique_ids($all);
+    }
+
+    /**
+     * Upsert the iMIS Smart Blogs categories and subcategories into the local taxonomy, returning
+     * the local ids keyed by source key. Categories are upserted first (so a subcategory can point
+     * at its parent); a subcategory whose parent is unknown is stored as a top-level category. A
+     * read failure for either feed is non-fatal: the import proceeds with whatever was loaded.
+     *
+     * @return array[] ['cat' => [CategoryKey => id], 'sub' => [SubcategoryKey => id]].
+     */
+    private function load_categories(): array {
+        $map = ['cat' => [], 'sub' => []];
+        $order = 0;
+        try {
+            $categories = $this->client->fetch_categories();
+        } catch (\Throwable $e) {
+            $categories = [];
+        }
+        foreach ($categories as $row) {
+            $key = trim((string)client::prop($row, 'CategoryKey'));
+            $name = trim((string)client::prop($row, 'Name'));
+            if ($key === '' || $name === '') {
+                continue;
+            }
+            $map['cat'][$key] = category::upsert_from_source(self::SOURCE, $key, $name, null, $order++);
+        }
+        try {
+            $subcategories = $this->client->fetch_subcategories();
+        } catch (\Throwable $e) {
+            return $map;
+        }
+        foreach ($subcategories as $row) {
+            $key = trim((string)client::prop($row, 'SubcategoryKey'));
+            $name = trim((string)client::prop($row, 'Name'));
+            if ($key === '' || $name === '') {
+                continue;
+            }
+            $parentkey = trim((string)client::prop($row, 'ParentCategoryKey'));
+            $parentid = $parentkey !== '' ? ($map['cat'][$parentkey] ?? null) : null;
+            $map['sub'][$key] = category::upsert_from_source(self::SOURCE, $key, $name, $parentid, $order++);
+        }
+        return $map;
+    }
+
+    /**
+     * The local category ids to link to a post: its category and (when present) its subcategory,
+     * resolved through the map built by {@see load_categories()}. Keys not found are skipped.
+     *
+     * @param array $meta From {@see list_entry()}.
+     * @return int[]
+     */
+    private function post_category_ids(array $meta): array {
+        $ids = [];
+        if ($meta['category'] !== '' && isset($this->categories['cat'][$meta['category']])) {
+            $ids[] = (int)$this->categories['cat'][$meta['category']];
+        }
+        if ($meta['subcategory'] !== '' && isset($this->categories['sub'][$meta['subcategory']])) {
+            $ids[] = (int)$this->categories['sub'][$meta['subcategory']];
+        }
+        return $ids;
     }
 
     /**

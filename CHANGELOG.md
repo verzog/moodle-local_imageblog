@@ -20,6 +20,13 @@ the project aims to follow [Semantic Versioning](https://semver.org/).
   `--no-images`) and retries any whose download failed, without waiting for the
   source content to change. Requires `local_membershipbridge` for the iMIS
   connection, which is otherwise optional.
+- A two-level category/subcategory taxonomy for posts
+  (`local_imageblog\category`, tables `local_imageblog_categories` and
+  `local_imageblog_post_categories`). The iMIS import brings in each post's
+  Smart Blogs Category and Subcategory, mirroring iMIS's hierarchy (a
+  subcategory records its parent category), and links the post to both.
+  Imported categories carry their iMIS key, so a re-import updates them in
+  place instead of duplicating them.
 
 ### Changed
 - Moodle 5.1 is now the minimum: the plugin supports Moodle 5.1 to 5.3 LTS, and
