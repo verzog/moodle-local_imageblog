@@ -27,6 +27,16 @@ the project aims to follow [Semantic Versioning](https://semver.org/).
   subcategory records its parent category), and links the post to both.
   Imported categories carry their iMIS key, so a re-import updates them in
   place instead of duplicating them.
+- A threaded reader-comment store for posts (`local_imageblog\comment`, table
+  `local_imageblog_comments`). The iMIS import brings in each post's comments,
+  threaded (replies linked to their parents), with each comment attributed to
+  its Moodle member where the account resolves. Comments carry their iMIS key
+  and a fingerprint, so a re-import updates each in place. Because iMIS does
+  not change a post's modified time when only a comment changes, comments are
+  re-synced for every published post on each run (independently of the post's
+  own change check); `--no-comments` skips comment import. Comment data is
+  covered by the privacy provider (export and erasure), and a post's comments
+  and category links are now removed when the post is deleted.
 
 ### Changed
 - Moodle 5.1 is now the minimum: the plugin supports Moodle 5.1 to 5.3 LTS, and

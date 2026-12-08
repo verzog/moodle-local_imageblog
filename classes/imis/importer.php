@@ -25,6 +25,7 @@
 namespace local_imageblog\imis;
 
 use local_imageblog\category;
+use local_imageblog\comment;
 use local_imageblog\post;
 use local_imageblog\post_type;
 use local_imageblog\taxonomy;
@@ -36,8 +37,10 @@ use local_imageblog\taxonomy;
  * (a solution with a reveal time) is imported as a Case Study; the rest as ordinary Blog Posts.
  * Imported posts are flagged members-only. The post's pictures are copied from the iMIS site into
  * Image blog's own file storage ({@see media}), and its iMIS Category and Subcategory are brought in
- * as a two-level taxonomy ({@see category}) and linked to the post; comments and CPD are handled by
- * later increments. This increment brings in the posts, their tags, categories, template and pictures.
+ * as a two-level taxonomy ({@see category}) and linked to the post. Its reader comments are imported
+ * too ({@see comment}), threaded and idempotent; CPD is handled by a later increment. Because iMIS
+ * does not bump a post's UpdatedOn when only a comment changes, comments are re-synced for every
+ * published post each run (unless disabled), independently of the post's own fast-skip.
  */
 class importer {
     /** @var string The source-system marker stored on imported posts. */
@@ -82,6 +85,9 @@ class importer {
     /** @var bool Whether to copy iMIS pictures into Image blog's file storage. */
     private bool $localiseimages;
 
+    /** @var bool Whether to import each post's iMIS comments. */
+    private bool $synccomments;
+
     /**
      * Prepare an importer: open the iMIS client, converter, user lookup and picture localiser.
      *
@@ -90,13 +96,15 @@ class importer {
      * @param bool     $dryrun           Report only; write nothing.
      * @param int|null $limit            Stop after this many published posts.
      * @param bool     $localiseimages   Copy iMIS pictures into local file storage (default true).
+     * @param bool     $synccomments     Import each post's iMIS comments (default true).
      * @throws \moodle_exception When the iMIS bridge is unavailable.
      */
     public function __construct(
         ?int $fallbackauthorid = null,
         bool $dryrun = false,
         ?int $limit = null,
-        bool $localiseimages = true
+        bool $localiseimages = true,
+        bool $synccomments = true
     ) {
         $this->client = new client();
         $this->converter = new block_converter($this->client->base_url());
@@ -105,6 +113,7 @@ class importer {
         $this->dryrun = $dryrun;
         $this->limit = $limit;
         $this->localiseimages = $localiseimages;
+        $this->synccomments = $synccomments;
         $this->fallbackauthorid = $fallbackauthorid ?? self::default_author_id();
     }
 
@@ -156,6 +165,12 @@ class importer {
                 continue;
             }
             $report[$result]++;
+            // Sync the post's comments after it is imported. This runs for skipped posts too, since
+            // a comment can change in iMIS without bumping the post's UpdatedOn; in dry-run it is
+            // left out along with every other write.
+            if ($this->synccomments && !$this->dryrun) {
+                $this->sync_comments($meta, $log);
+            }
         }
         return $report;
     }
@@ -640,6 +655,138 @@ class importer {
             $ids[] = (int)$this->categories['sub'][$meta['subcategory']];
         }
         return $ids;
+    }
+
+    /**
+     * Import a post's iMIS comments, if the post exists locally. Non-fatal: a read failure or a
+     * comment that cannot be saved is noted and the run continues, since comments are re-synced on
+     * every run and so self-heal on a later one.
+     *
+     * @param array    $meta From {@see list_entry()}.
+     * @param callable $log  Progress sink.
+     * @return void
+     */
+    private function sync_comments(array $meta, callable $log): void {
+        global $DB;
+        $postid = (int)$DB->get_field(
+            'local_imageblog_posts',
+            'id',
+            ['sourcesystem' => self::SOURCE, 'sourcekey' => $meta['key']],
+            IGNORE_MULTIPLE
+        );
+        if (!$postid) {
+            return; // The post was not created (a draft, or a row with no readable content).
+        }
+        try {
+            $rows = $this->client->fetch_comments($meta['key']);
+        } catch (\Throwable $e) {
+            $log(sprintf('  %s: comments could not be read (%s).', $meta['title'], $e->getMessage()));
+            return;
+        }
+        if (!$this->import_comments($postid, $rows)) {
+            $log(sprintf('  %s: some comments could not be saved; retried on the next run.', $meta['title']));
+        }
+    }
+
+    /**
+     * Upsert a post's comments, threaded, oldest first. Idempotent: each comment carries its iMIS
+     * CommentKey and a fingerprint, so an unchanged comment is left alone and a changed one updated.
+     * Replies are linked to their parents in a second pass, so a reply read before its parent (or
+     * imported in an earlier run) is still threaded correctly.
+     *
+     * @param int     $postid The local post id.
+     * @param array   $rows   The comment rows from {@see client::fetch_comments()}.
+     * @return bool Whether every comment was saved and linked (false means a later run should retry).
+     */
+    private function import_comments(int $postid, array $rows): bool {
+        usort($rows, static function (object $a, object $b): int {
+            return strcmp((string)client::prop($a, 'CreatedOn'), (string)client::prop($b, 'CreatedOn'));
+        });
+        $bykey = comment::source_map($postid, self::SOURCE);
+        $parents = [];
+        $done = true;
+        foreach ($rows as $row) {
+            $key = strtolower(trim((string)client::prop($row, 'CommentKey')));
+            if (!self::is_key($key)) {
+                continue;
+            }
+            $text = self::comment_text(client::prop($row, 'Comment'));
+            if ($text === '') {
+                continue; // An empty or unreadable comment body: nothing to store.
+            }
+            $imis = trim((string)client::prop($row, 'ImisId'));
+            $parentkey = strtolower(trim((string)client::prop($row, 'ParentCommentKey')));
+            $approved = (string)client::prop($row, 'Status') === 'Published' ? 1 : 0;
+            $created = self::parse_time((string)client::prop($row, 'CreatedOn'));
+            [$userid, $authorname] = $this->resolve_commenter($imis);
+            // The resolved Moodle author is part of the fingerprint, not just the iMIS content, so
+            // a comment first imported before its member had an account is re-attributed on a later
+            // run once the account exists (and so appears in that user's privacy export/erasure),
+            // even though its iMIS content has not changed.
+            $hash = md5((string)json_encode([$text, $imis, $parentkey, $approved, $userid, $authorname]));
+            try {
+                $id = comment::upsert_from_source(self::SOURCE, $key, (object)[
+                    'postid'      => $postid,
+                    'parentid'    => $parentkey !== '' ? ($bykey[$parentkey] ?? null) : null,
+                    'userid'      => $userid,
+                    'authorname'  => $authorname,
+                    'content'     => $text,
+                    'approved'    => $approved,
+                    'timecreated' => $created ?? time(),
+                    'sourcehash'  => $hash,
+                ]);
+            } catch (\Throwable $e) {
+                $done = false;
+                continue;
+            }
+            $bykey[$key] = $id;
+            if ($parentkey !== '') {
+                $parents[$id] = $parentkey;
+            }
+        }
+        // Reconcile threading now that every key is mapped: this links a reply whose parent came
+        // later in the list or was imported on an earlier run (set_parent is a no-op when unchanged).
+        foreach ($parents as $id => $parentkey) {
+            if (isset($bykey[$parentkey])) {
+                comment::set_parent($id, (int)$bykey[$parentkey]);
+            } else {
+                $done = false; // The parent is missing from the feed; retried on a later run.
+            }
+        }
+        return $done;
+    }
+
+    /**
+     * The Moodle author and display name for a comment's iMIS member id: the Moodle user when the
+     * bridge resolves one (name left null, so the account's name is shown), otherwise both null (an
+     * external commenter shown as a generic member until a name is available).
+     *
+     * @param string $imisid The iMIS member id.
+     * @return array [int|null userid, string|null authorname].
+     */
+    private function resolve_commenter(string $imisid): array {
+        if ($imisid === '') {
+            return [null, null];
+        }
+        $user = $this->lookup->find($imisid);
+        return $user ? [(int)$user->id, null] : [null, null];
+    }
+
+    /**
+     * A comment's body as plain text: iMIS keeps it base64-encoded, so decode it when the bytes are
+     * valid base64 UTF-8, otherwise take it as-is; then strip any markup and carriage returns.
+     *
+     * @param mixed $value The raw Comment value from iMIS.
+     * @return string
+     */
+    public static function comment_text($value): string {
+        $value = is_string($value) ? trim($value) : '';
+        if ($value === '') {
+            return '';
+        }
+        $decoded = base64_decode($value, true);
+        $text = ($decoded !== false && $decoded !== '' && mb_check_encoding($decoded, 'UTF-8')) ? $decoded : $value;
+        return trim((string)clean_param(str_replace("\r", '', $text), PARAM_TEXT));
     }
 
     /**

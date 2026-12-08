@@ -287,5 +287,33 @@
       </INDEXES>
     </TABLE>
 
+    <TABLE NAME="local_imageblog_comments" COMMENT="Reader comments on posts (threaded; imported from iMIS and, later, posted natively)">
+      <FIELDS>
+        <FIELD NAME="id"            TYPE="int"  LENGTH="10"  NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="postid"        TYPE="int"  LENGTH="10"  NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="parentid"      TYPE="int"  LENGTH="10"  NOTNULL="false" SEQUENCE="false" COMMENT="Parent comment id for a reply; null for a top-level comment"/>
+        <FIELD NAME="userid"        TYPE="int"  LENGTH="10"  NOTNULL="false" SEQUENCE="false" COMMENT="Moodle author when known; null for an external commenter"/>
+        <FIELD NAME="authorname"    TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Display name for an external commenter with no Moodle account"/>
+        <FIELD NAME="content"       TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="contentformat" TYPE="int"  LENGTH="4"   NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="approved"      TYPE="int"  LENGTH="1"   NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="1 = visible; 0 = hidden/unapproved"/>
+        <FIELD NAME="timecreated"   TYPE="int"  LENGTH="10"  NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timemodified"  TYPE="int"  LENGTH="10"  NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="sourcesystem"  TYPE="char" LENGTH="20"  NOTNULL="false" SEQUENCE="false" COMMENT="Source system for imported comments, e.g. imis"/>
+        <FIELD NAME="sourcekey"     TYPE="char" LENGTH="64"  NOTNULL="false" SEQUENCE="false" COMMENT="Source key (iMIS CommentKey)"/>
+        <FIELD NAME="sourcehash"    TYPE="char" LENGTH="32"  NOTNULL="false" SEQUENCE="false" COMMENT="Fingerprint of the comment's imported fields, for idempotent re-import"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_post" TYPE="foreign" FIELDS="postid" REFTABLE="local_imageblog_posts" REFFIELDS="id"/>
+        <KEY NAME="fk_user" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="idx_parent" UNIQUE="false" FIELDS="parentid"/>
+        <INDEX NAME="idx_commentsource" UNIQUE="false" FIELDS="sourcesystem, sourcekey"/>
+        <INDEX NAME="idx_post_user" UNIQUE="false" FIELDS="postid, userid"/>
+      </INDEXES>
+    </TABLE>
+
   </TABLES>
 </XMLDB>

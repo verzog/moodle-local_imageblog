@@ -378,5 +378,37 @@ function xmldb_local_imageblog_upgrade(int $oldversion): bool {
         upgrade_plugin_savepoint(true, 2026120804, 'local', 'imageblog');
     }
 
+    if ($oldversion < 2026120805) {
+        // Reader comments on posts: threaded (parentid), optionally from an external commenter
+        // (userid null, authorname set), and carrying source bookkeeping so an iMIS re-import
+        // updates each comment in place. parentid has an index rather than a foreign key, so the
+        // import can insert a reply before its parent and link it in a second pass.
+        $table = new xmldb_table('local_imageblog_comments');
+        if (!$dbman->table_exists($table)) {
+            $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+            $table->add_field('postid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+            $table->add_field('parentid', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+            $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+            $table->add_field('authorname', XMLDB_TYPE_CHAR, '255', null, null, null, null);
+            $table->add_field('content', XMLDB_TYPE_TEXT, null, null, XMLDB_NOTNULL, null, null);
+            $table->add_field('contentformat', XMLDB_TYPE_INTEGER, '4', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('approved', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '1');
+            $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+            $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+            $table->add_field('sourcesystem', XMLDB_TYPE_CHAR, '20', null, null, null, null);
+            $table->add_field('sourcekey', XMLDB_TYPE_CHAR, '64', null, null, null, null);
+            $table->add_field('sourcehash', XMLDB_TYPE_CHAR, '32', null, null, null, null);
+            $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+            $table->add_key('fk_post', XMLDB_KEY_FOREIGN, ['postid'], 'local_imageblog_posts', ['id']);
+            $table->add_key('fk_user', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
+            $table->add_index('idx_parent', XMLDB_INDEX_NOTUNIQUE, ['parentid']);
+            $table->add_index('idx_commentsource', XMLDB_INDEX_NOTUNIQUE, ['sourcesystem', 'sourcekey']);
+            $table->add_index('idx_post_user', XMLDB_INDEX_NOTUNIQUE, ['postid', 'userid']);
+            $dbman->create_table($table);
+        }
+
+        upgrade_plugin_savepoint(true, 2026120805, 'local', 'imageblog');
+    }
+
     return true;
 }
