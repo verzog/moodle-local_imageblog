@@ -156,7 +156,7 @@ class media {
      * @param string              $url      The full iMIS picture URL.
      * @param string              $filearea One of {@see post}'s FILEAREA_* constants.
      * @param int                 $itemid   The post id.
-     * @param array &$used     File names already taken in this area/item, as name => true (updated here).
+     * @param array  $used     File names already taken in this area/item, as name => true (updated by reference).
      * @return string|null The stored file name, or null when the picture was left on iMIS.
      */
     private function store(string $url, string $filearea, int $itemid, array &$used): ?string {
