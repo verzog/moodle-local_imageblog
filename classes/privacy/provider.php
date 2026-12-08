@@ -136,6 +136,19 @@ class provider implements
             'privacy:metadata:subs'
         );
 
+        $collection->add_database_table(
+            'local_imageblog_comments',
+            [
+                'userid'       => 'privacy:metadata:comments:userid',
+                'authorname'   => 'privacy:metadata:comments:authorname',
+                'content'      => 'privacy:metadata:comments:content',
+                'approved'     => 'privacy:metadata:comments:approved',
+                'timecreated'  => 'privacy:metadata:comments:timecreated',
+                'timemodified' => 'privacy:metadata:comments:timemodified',
+            ],
+            'privacy:metadata:comments'
+        );
+
         $collection->add_subsystem_link('core_files', [], 'privacy:metadata:files');
 
         return $collection;
@@ -161,11 +174,12 @@ class provider implements
                                     WHERE userid = :u3 OR answeredby = :u4)
                         OR EXISTS (SELECT 1 FROM {local_imageblog_case_cpd} WHERE userid = :u5)
                         OR EXISTS (SELECT 1 FROM {local_imageblog_evals} WHERE userid = :u7)
+                        OR EXISTS (SELECT 1 FROM {local_imageblog_comments} WHERE userid = :u8)
                         OR EXISTS (SELECT 1 FROM {local_imageblog_subs} WHERE userid = :u6))";
         $contextlist->add_from_sql($sql, [
             'contextlevel' => CONTEXT_SYSTEM,
             'u1' => $userid, 'u2' => $userid, 'u3' => $userid,
-            'u4' => $userid, 'u5' => $userid, 'u6' => $userid, 'u7' => $userid,
+            'u4' => $userid, 'u5' => $userid, 'u6' => $userid, 'u7' => $userid, 'u8' => $userid,
         ]);
 
         return $contextlist;
@@ -188,6 +202,8 @@ class provider implements
         $userlist->add_from_sql('answeredby', $sql, []);
         $userlist->add_from_sql('userid', "SELECT userid FROM {local_imageblog_case_cpd}", []);
         $userlist->add_from_sql('userid', "SELECT userid FROM {local_imageblog_evals}", []);
+        $sql = "SELECT userid FROM {local_imageblog_comments} WHERE userid IS NOT NULL";
+        $userlist->add_from_sql('userid', $sql, []);
         $userlist->add_from_sql('userid', "SELECT userid FROM {local_imageblog_subs}", []);
     }
 
@@ -304,6 +320,20 @@ class provider implements
                 writer::with_context($context)
                     ->export_data([$pluginname, 'subscription'], $data);
             }
+
+            // Comments written by the user.
+            $comments = $DB->get_records('local_imageblog_comments', ['userid' => $user->id]);
+            foreach ($comments as $c) {
+                $data = (object)[
+                    'postid'       => (int)$c->postid,
+                    'content'      => $c->content,
+                    'approved'     => (int)$c->approved === 1,
+                    'timecreated'  => \core_privacy\local\request\transform::datetime($c->timecreated),
+                    'timemodified' => \core_privacy\local\request\transform::datetime($c->timemodified),
+                ];
+                writer::with_context($context)
+                    ->export_data([$pluginname, 'comment-' . $c->id], $data);
+            }
         }
     }
 
@@ -329,6 +359,9 @@ class provider implements
         $DB->delete_records('local_imageblog_eval_scores', null);
         $DB->delete_records('local_imageblog_evals', null);
         $DB->delete_records('local_imageblog_subs', null);
+        // Comments on the surviving posts are handled by delete_posts() above; this wipes any that
+        // remain (e.g. on posts already gone), leaving none behind.
+        $DB->delete_records('local_imageblog_comments', null);
     }
 
     /**
@@ -417,6 +450,15 @@ class provider implements
               WHERE answeredby $insql",
             $inparams
         );
+        // Comments written by the listed users: promote any replies left underneath them to
+        // top-level (so other people's replies survive, unparented rather than orphaned), then
+        // delete the users' own comments.
+        $ownids = $DB->get_fieldset_select('local_imageblog_comments', 'id', "userid $insql", $inparams);
+        if ($ownids) {
+            [$csql, $cparams] = $DB->get_in_or_equal($ownids, SQL_PARAMS_NAMED, 'c');
+            $DB->set_field_select('local_imageblog_comments', 'parentid', null, "parentid $csql", $cparams);
+            $DB->delete_records_select('local_imageblog_comments', "id $csql", $cparams);
+        }
     }
 
     /**
@@ -446,7 +488,8 @@ class provider implements
             $hasothers = $DB->record_exists('local_imageblog_case_diags', ['postid' => $postid])
                 || $DB->record_exists('local_imageblog_case_qs', ['postid' => $postid])
                 || $DB->record_exists('local_imageblog_case_cpd', ['postid' => $postid])
-                || $DB->record_exists('local_imageblog_evals', ['postid' => $postid]);
+                || $DB->record_exists('local_imageblog_evals', ['postid' => $postid])
+                || $DB->record_exists('local_imageblog_comments', ['postid' => $postid]);
             if ($hasothers) {
                 self::anonymise_post((int)$postid, $context);
             } else {
@@ -525,6 +568,9 @@ class provider implements
         $DB->delete_records_select('local_imageblog_evals', "postid $insql", $inparams);
         $DB->delete_records_select('local_imageblog_eval_refs', "postid $insql", $inparams);
 
+        // Comments on the deleted posts, and the taxonomy link rows (categories, tags, levels).
+        $DB->delete_records_select('local_imageblog_comments', "postid $insql", $inparams);
+        $DB->delete_records_select('local_imageblog_post_categories', "postid $insql", $inparams);
         $DB->delete_records_select('local_imageblog_post_tags', "postid $insql", $inparams);
         $DB->delete_records_select('local_imageblog_post_levels', "postid $insql", $inparams);
         $DB->delete_records_select('local_imageblog_posts', "id $insql", $inparams);

@@ -168,4 +168,18 @@ final class imis_importer_test extends \advanced_testcase {
         $this->assertSame(0, $record->sourceimages);
         $this->assertSame(0, $record->sourcecats);
     }
+
+    /**
+     * comment_text() decodes a base64 body, passes plain text through, and strips markup.
+     *
+     * @return void
+     */
+    public function test_comment_text(): void {
+        $this->assertSame('Great case!', importer::comment_text(base64_encode('Great case!')));
+        $this->assertSame('Not encoded', importer::comment_text('Not encoded'));
+        $this->assertSame('bold and link', importer::comment_text('<b>bold</b> and <a href="x">link</a>'));
+        $this->assertSame("line one\nline two", importer::comment_text("line one\r\nline two"));
+        $this->assertSame('', importer::comment_text(''));
+        $this->assertSame('', importer::comment_text(null));
+    }
 }
