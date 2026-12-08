@@ -329,5 +329,54 @@ function xmldb_local_imageblog_upgrade(int $oldversion): bool {
         upgrade_plugin_savepoint(true, 2026120802, 'local', 'imageblog');
     }
 
+    if ($oldversion < 2026120803) {
+        // A two-level category taxonomy mirroring iMIS Smart Blogs Category/Subcategory, and the
+        // table linking posts to their categories. A subcategory points at its category through
+        // parentid; imported rows carry their source system and key so a re-import updates them in
+        // place. (This is a fresh taxonomy; the free categories dropped at 2026101400 are unrelated.)
+        $table = new xmldb_table('local_imageblog_categories');
+        if (!$dbman->table_exists($table)) {
+            $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+            $table->add_field('name', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, null);
+            $table->add_field('parentid', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+            $table->add_field('sortorder', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('sourcesystem', XMLDB_TYPE_CHAR, '20', null, null, null, null);
+            $table->add_field('sourcekey', XMLDB_TYPE_CHAR, '64', null, null, null, null);
+            $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+            $table->add_index('idx_catsource', XMLDB_INDEX_NOTUNIQUE, ['sourcesystem', 'sourcekey']);
+            $table->add_index('idx_parent', XMLDB_INDEX_NOTUNIQUE, ['parentid']);
+            $dbman->create_table($table);
+        }
+
+        $table = new xmldb_table('local_imageblog_post_categories');
+        if (!$dbman->table_exists($table)) {
+            $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+            $table->add_field('postid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+            $table->add_field('categoryid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+            $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+            $table->add_key('fk_post', XMLDB_KEY_FOREIGN, ['postid'], 'local_imageblog_posts', ['id']);
+            $table->add_key('fk_category', XMLDB_KEY_FOREIGN, ['categoryid'], 'local_imageblog_categories', ['id']);
+            $table->add_index('idx_post_category', XMLDB_INDEX_UNIQUE, ['postid', 'categoryid']);
+            $dbman->create_table($table);
+        }
+
+        upgrade_plugin_savepoint(true, 2026120803, 'local', 'imageblog');
+    }
+
+    if ($oldversion < 2026120804) {
+        // A flag recording whether an imported post's iMIS category/subcategory links are in sync.
+        // It lets a later import link posts brought in before this taxonomy existed (whose content
+        // fingerprint already covers the category keys, so they would otherwise be fast-skipped) and
+        // repair posts written during a run whose category feed was briefly unavailable.
+        $table = new xmldb_table('local_imageblog_posts');
+        $field = new xmldb_field('sourcecats', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'sourceimages');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        upgrade_plugin_savepoint(true, 2026120804, 'local', 'imageblog');
+    }
+
     return true;
 }
