@@ -719,7 +719,11 @@ class importer {
             $approved = (string)client::prop($row, 'Status') === 'Published' ? 1 : 0;
             $created = self::parse_time((string)client::prop($row, 'CreatedOn'));
             [$userid, $authorname] = $this->resolve_commenter($imis);
-            $hash = md5((string)json_encode([$text, $imis, $parentkey, $approved]));
+            // The resolved Moodle author is part of the fingerprint, not just the iMIS content, so
+            // a comment first imported before its member had an account is re-attributed on a later
+            // run once the account exists (and so appears in that user's privacy export/erasure),
+            // even though its iMIS content has not changed.
+            $hash = md5((string)json_encode([$text, $imis, $parentkey, $approved, $userid, $authorname]));
             try {
                 $id = comment::upsert_from_source(self::SOURCE, $key, (object)[
                     'postid'      => $postid,
