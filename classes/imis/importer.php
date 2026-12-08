@@ -33,8 +33,9 @@ use local_imageblog\taxonomy;
  * posts table. Idempotent: every imported post carries its iMIS BlogKey and a content fingerprint,
  * so a re-run skips unchanged posts and updates changed ones. A post that carries a Conclusion
  * (a solution with a reveal time) is imported as a Case Study; the rest as ordinary Blog Posts.
- * Imported posts are flagged members-only. Comments, categories, CPD and image localisation are
- * handled by later increments; this one brings in the posts, their tags and their template label.
+ * Imported posts are flagged members-only. The post's pictures are copied from the iMIS site into
+ * Image blog's own file storage ({@see media}); comments, categories and CPD are handled by later
+ * increments. This increment brings in the posts, their tags, their template label and pictures.
  */
 class importer {
     /** @var string The source-system marker stored on imported posts. */
@@ -52,6 +53,9 @@ class importer {
     /** @var block_converter The block-to-HTML converter. */
     private block_converter $converter;
 
+    /** @var media The picture localiser. */
+    private media $media;
+
     /** @var \local_membershipbridge\user_lookup iMIS ID to Moodle user. */
     private \local_membershipbridge\user_lookup $lookup;
 
@@ -67,21 +71,32 @@ class importer {
     /** @var int|null Stop after this many published posts (null = all). */
     private ?int $limit;
 
+    /** @var bool Whether to copy iMIS pictures into Image blog's file storage. */
+    private bool $localiseimages;
+
     /**
-     * Prepare an importer: open the iMIS client, converter and user lookup.
+     * Prepare an importer: open the iMIS client, converter, user lookup and picture localiser.
      *
      * @param int|null $fallbackauthorid User id for posts whose iMIS author has no Moodle account
      *                                   (defaults to the admin account).
      * @param bool     $dryrun           Report only; write nothing.
      * @param int|null $limit            Stop after this many published posts.
+     * @param bool     $localiseimages   Copy iMIS pictures into local file storage (default true).
      * @throws \moodle_exception When the iMIS bridge is unavailable.
      */
-    public function __construct(?int $fallbackauthorid = null, bool $dryrun = false, ?int $limit = null) {
+    public function __construct(
+        ?int $fallbackauthorid = null,
+        bool $dryrun = false,
+        ?int $limit = null,
+        bool $localiseimages = true
+    ) {
         $this->client = new client();
         $this->converter = new block_converter($this->client->base_url());
+        $this->media = new media($this->client->base_url());
         $this->lookup = new \local_membershipbridge\user_lookup();
         $this->dryrun = $dryrun;
         $this->limit = $limit;
+        $this->localiseimages = $localiseimages;
         $this->fallbackauthorid = $fallbackauthorid ?? self::default_author_id();
     }
 
@@ -147,10 +162,14 @@ class importer {
             '*',
             IGNORE_MULTIPLE
         );
-        // Fast skip: the post is unchanged in iMIS since its last import (same UpdatedOn), and we
-        // already hold a fingerprint for it.
+        // Pictures still to copy: an existing post whose iMIS pictures have not been localised
+        // (imported before picture copying existed, imported with --no-images, or a download that
+        // failed) must be reprocessed when we are localising, even if its content is unchanged.
+        $needsimages = $existing && $this->localiseimages && (int)$existing->sourceimages !== 1;
+        // Fast skip: the post is unchanged in iMIS since its last import (same UpdatedOn), we
+        // already hold a fingerprint for it, and its pictures are already local.
         if (
-            $existing && $meta['updated'] !== '' && (string)$existing->sourcehash !== ''
+            $existing && !$needsimages && $meta['updated'] !== '' && (string)$existing->sourcehash !== ''
             && (string)$existing->sourceupdated === $meta['updated']
         ) {
             return 'skipped';
@@ -165,8 +184,9 @@ class importer {
         $feature = $parts['header'] !== '' ? $parts['header'] : $meta['thumbnail'];
         $template = block_converter::template_for($parts['ids'], $parts['legacy'], $this->templates);
         $hash = self::source_hash($meta, $parts, $feature, $template);
-        if ($existing && (string)$existing->sourcehash === $hash) {
-            // Unchanged content: refresh the update marker so later runs can fast-skip it.
+        if ($existing && !$needsimages && (string)$existing->sourcehash === $hash) {
+            // Unchanged content and pictures already local: refresh the update marker so later
+            // runs can fast-skip it.
             if (!$this->dryrun && $meta['updated'] !== '' && (string)$existing->sourceupdated !== $meta['updated']) {
                 $DB->set_field('local_imageblog_posts', 'sourceupdated', $meta['updated'], ['id' => $existing->id]);
             }
@@ -196,7 +216,60 @@ class importer {
             $transaction->rollback($e);
             throw $e;
         }
+        // Copy pictures after the post is committed: downloads and file writes stay out of the
+        // transaction, and a picture failure never undoes an otherwise-good import. The flag is
+        // set only when every picture copied, so a run that left some remote retries them next time.
+        if ($this->localiseimages) {
+            $done = $this->localise($postid, $record, $this->converter->address($feature), $log, $meta['title']);
+            $DB->set_field('local_imageblog_posts', 'sourceimages', $done ? 1 : 0, ['id' => $postid]);
+        }
         return $existing ? 'updated' : 'created';
+    }
+
+    /**
+     * Copy an imported post's iMIS pictures into Image blog's file storage and point the stored
+     * HTML at the copies. Idempotent: the post's picture areas are cleared first, so a re-import
+     * rebuilds them. A picture that cannot be copied is left pointing at iMIS and noted; it never
+     * fails the post.
+     *
+     * @param int       $postid  The imported post id.
+     * @param \stdClass $record  The record just written (its body and caseoutcome HTML).
+     * @param string    $feature The resolved featured-picture address.
+     * @param callable  $log     Progress sink.
+     * @param string    $title   The post title, for notes.
+     * @return bool Whether every picture was copied (so the post's pictures are fully local).
+     */
+    private function localise(int $postid, \stdClass $record, string $feature, callable $log, string $title): bool {
+        global $DB;
+        try {
+            $this->media->reset();
+            $this->media->clear(post::FILEAREA_BODY, $postid);
+            $this->media->clear(post::FILEAREA_CASEOUTCOME, $postid);
+            $this->media->clear(post::FILEAREA_FEATURED, $postid);
+            $body = $this->media->localise_html($record->body, post::FILEAREA_BODY, $postid);
+            $outcome = $this->media->localise_html($record->caseoutcome, post::FILEAREA_CASEOUTCOME, $postid);
+            $update = (object)['id' => $postid];
+            $changed = false;
+            if ($body !== $record->body) {
+                $update->body = $body;
+                $changed = true;
+            }
+            if ($outcome !== $record->caseoutcome) {
+                $update->caseoutcome = $outcome;
+                $changed = true;
+            }
+            if ($changed) {
+                $DB->update_record('local_imageblog_posts', $update);
+            }
+            $this->media->localise_feature($feature, $postid);
+            if ($this->media->failed() > 0) {
+                $log(sprintf('  %s: %d picture(s) left on the iMIS site.', $title, $this->media->failed()));
+            }
+            return $this->media->failed() === 0;
+        } catch (\Throwable $e) {
+            $log(sprintf('  %s: pictures could not be copied (%s).', $title, $e->getMessage()));
+            return false;
+        }
     }
 
     /**
@@ -303,6 +376,7 @@ class importer {
             'sourcehash'        => $hash,
             'sourceupdated'     => $meta['updated'],
             'sourcetemplate'    => $template,
+            'sourceimages'      => 0,
         ];
     }
 

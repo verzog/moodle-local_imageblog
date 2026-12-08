@@ -34,6 +34,7 @@
         <FIELD NAME="sourcehash"      TYPE="char" LENGTH="32"  NOTNULL="false" SEQUENCE="false" COMMENT="Fingerprint of the imported content, to detect changes on re-import"/>
         <FIELD NAME="sourceupdated"   TYPE="char" LENGTH="64"  NOTNULL="false" SEQUENCE="false" COMMENT="The source row's last-updated marker (iMIS UpdatedOn), for fast change skipping"/>
         <FIELD NAME="sourcetemplate"  TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="The source template the post was built from (iMIS Smart Blogs template name, Legacy or Other)"/>
+        <FIELD NAME="sourceimages"    TYPE="int"  LENGTH="1"  NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 = the imported post's iMIS pictures have been copied into local file storage; 0 = still pending (localised on the next import with images enabled)"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>

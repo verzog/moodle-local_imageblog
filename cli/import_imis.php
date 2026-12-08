@@ -24,6 +24,7 @@
  *
  * Usage:
  *   php local/imageblog/cli/import_imis.php [--dry-run] [--limit=N] [--fallback-author=admin]
+ *       [--no-images]
  *
  * @package    local_imageblog
  * @copyright  2026 Vernon Spain
@@ -39,6 +40,7 @@ require_once($CFG->libdir . '/clilib.php');
     'dry-run'         => false,
     'limit'           => null,
     'fallback-author' => 'admin',
+    'no-images'       => false,
     'help'            => false,
 ], [
     'h' => 'help',
@@ -55,6 +57,8 @@ if ($options['help']) {
     echo "  --limit=N                 Import at most N published posts (default: all).\n";
     echo "  --fallback-author=USER    Username for posts whose iMIS author has no Moodle\n";
     echo "                            account (default: admin).\n";
+    echo "  --no-images               Do not copy iMIS pictures locally; leave them linked\n";
+    echo "                            to the iMIS site.\n";
     exit(0);
 }
 
@@ -67,7 +71,9 @@ $limit  = ($options['limit'] !== null && $options['limit'] !== '') ? max(1, (int
 
 $fallback = $DB->get_record('user', ['username' => $options['fallback-author'], 'deleted' => 0], 'id', MUST_EXIST);
 
-$importer = new \local_imageblog\imis\importer((int)$fallback->id, $dryrun, $limit);
+$localiseimages = !(bool)$options['no-images'];
+
+$importer = new \local_imageblog\imis\importer((int)$fallback->id, $dryrun, $limit, $localiseimages);
 
 cli_heading('iMIS Smart Blogs import' . ($dryrun ? ' (dry run)' : ''));
 $report = $importer->run(static function (string $message): void {

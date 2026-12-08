@@ -315,5 +315,19 @@ function xmldb_local_imageblog_upgrade(int $oldversion): bool {
         upgrade_plugin_savepoint(true, 2026120801, 'local', 'imageblog');
     }
 
+    if ($oldversion < 2026120802) {
+        // A flag recording whether an imported post's iMIS pictures have been copied into local
+        // file storage. It lets a later import localise posts brought in before picture copying
+        // existed, or imported with --no-images, and retry pictures whose download failed, without
+        // waiting for the source content to change.
+        $table = new xmldb_table('local_imageblog_posts');
+        $field = new xmldb_field('sourceimages', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'sourcetemplate');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        upgrade_plugin_savepoint(true, 2026120802, 'local', 'imageblog');
+    }
+
     return true;
 }
