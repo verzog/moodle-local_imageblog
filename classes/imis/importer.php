@@ -33,8 +33,9 @@ use local_imageblog\taxonomy;
  * posts table. Idempotent: every imported post carries its iMIS BlogKey and a content fingerprint,
  * so a re-run skips unchanged posts and updates changed ones. A post that carries a Conclusion
  * (a solution with a reveal time) is imported as a Case Study; the rest as ordinary Blog Posts.
- * Imported posts are flagged members-only. Comments, categories, CPD and image localisation are
- * handled by later increments; this one brings in the posts, their tags and their template label.
+ * Imported posts are flagged members-only. The post's pictures are copied from the iMIS site into
+ * Image blog's own file storage ({@see media}); comments, categories and CPD are handled by later
+ * increments. This increment brings in the posts, their tags, their template label and pictures.
  */
 class importer {
     /** @var string The source-system marker stored on imported posts. */
@@ -52,6 +53,9 @@ class importer {
     /** @var block_converter The block-to-HTML converter. */
     private block_converter $converter;
 
+    /** @var media The picture localiser. */
+    private media $media;
+
     /** @var \local_membershipbridge\user_lookup iMIS ID to Moodle user. */
     private \local_membershipbridge\user_lookup $lookup;
 
@@ -67,21 +71,32 @@ class importer {
     /** @var int|null Stop after this many published posts (null = all). */
     private ?int $limit;
 
+    /** @var bool Whether to copy iMIS pictures into Image blog's file storage. */
+    private bool $localiseimages;
+
     /**
-     * Prepare an importer: open the iMIS client, converter and user lookup.
+     * Prepare an importer: open the iMIS client, converter, user lookup and picture localiser.
      *
      * @param int|null $fallbackauthorid User id for posts whose iMIS author has no Moodle account
      *                                   (defaults to the admin account).
      * @param bool     $dryrun           Report only; write nothing.
      * @param int|null $limit            Stop after this many published posts.
+     * @param bool     $localiseimages   Copy iMIS pictures into local file storage (default true).
      * @throws \moodle_exception When the iMIS bridge is unavailable.
      */
-    public function __construct(?int $fallbackauthorid = null, bool $dryrun = false, ?int $limit = null) {
+    public function __construct(
+        ?int $fallbackauthorid = null,
+        bool $dryrun = false,
+        ?int $limit = null,
+        bool $localiseimages = true
+    ) {
         $this->client = new client();
         $this->converter = new block_converter($this->client->base_url());
+        $this->media = new media($this->client->base_url());
         $this->lookup = new \local_membershipbridge\user_lookup();
         $this->dryrun = $dryrun;
         $this->limit = $limit;
+        $this->localiseimages = $localiseimages;
         $this->fallbackauthorid = $fallbackauthorid ?? self::default_author_id();
     }
 
@@ -196,7 +211,56 @@ class importer {
             $transaction->rollback($e);
             throw $e;
         }
+        // Copy pictures after the post is committed: downloads and file writes stay out of the
+        // transaction, and a picture failure never undoes an otherwise-good import.
+        if ($this->localiseimages) {
+            $this->localise($postid, $record, $this->converter->address($feature), $log, $meta['title']);
+        }
         return $existing ? 'updated' : 'created';
+    }
+
+    /**
+     * Copy an imported post's iMIS pictures into Image blog's file storage and point the stored
+     * HTML at the copies. Idempotent: the post's picture areas are cleared first, so a re-import
+     * rebuilds them. A picture that cannot be copied is left pointing at iMIS and noted; it never
+     * fails the post.
+     *
+     * @param int       $postid  The imported post id.
+     * @param \stdClass $record  The record just written (its body and caseoutcome HTML).
+     * @param string    $feature The resolved featured-picture address.
+     * @param callable  $log     Progress sink.
+     * @param string    $title   The post title, for notes.
+     * @return void
+     */
+    private function localise(int $postid, \stdClass $record, string $feature, callable $log, string $title): void {
+        global $DB;
+        try {
+            $this->media->reset();
+            $this->media->clear(post::FILEAREA_BODY, $postid);
+            $this->media->clear(post::FILEAREA_CASEOUTCOME, $postid);
+            $this->media->clear(post::FILEAREA_FEATURED, $postid);
+            $body = $this->media->localise_html($record->body, post::FILEAREA_BODY, $postid);
+            $outcome = $this->media->localise_html($record->caseoutcome, post::FILEAREA_CASEOUTCOME, $postid);
+            $update = (object)['id' => $postid];
+            $changed = false;
+            if ($body !== $record->body) {
+                $update->body = $body;
+                $changed = true;
+            }
+            if ($outcome !== $record->caseoutcome) {
+                $update->caseoutcome = $outcome;
+                $changed = true;
+            }
+            if ($changed) {
+                $DB->update_record('local_imageblog_posts', $update);
+            }
+            $this->media->localise_feature($feature, $postid);
+            if ($this->media->failed() > 0) {
+                $log(sprintf('  %s: %d picture(s) left on the iMIS site.', $title, $this->media->failed()));
+            }
+        } catch (\Throwable $e) {
+            $log(sprintf('  %s: pictures could not be copied (%s).', $title, $e->getMessage()));
+        }
     }
 
     /**

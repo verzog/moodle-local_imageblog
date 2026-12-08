@@ -6,6 +6,18 @@ the project aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Import the iMIS Smart Blogs members' blog into Image blog
+  (`cli/import_imis.php`, `local_imageblog\imis\*`): posts, intros, tags, the
+  source template label, and Case Study detection for posts that carry a
+  Conclusion (with its reveal time). Imported posts are flagged members-only,
+  and the import is idempotent — a re-run skips unchanged posts and updates
+  changed ones. Pictures referenced by a post (the featured image and the
+  images embedded in its body and case outcome) are copied from the iMIS site
+  into the plugin's own file storage and served through `pluginfile.php`;
+  `--no-images` leaves them linked to iMIS. Requires `local_membershipbridge`
+  for the iMIS connection, which is otherwise optional.
+
 ### Changed
 - Moodle 5.1 is now the minimum: the plugin supports Moodle 5.1 to 5.3 LTS, and
   Moodle 5.0 is no longer supported or tested. CI also reports on Moodle `main`
