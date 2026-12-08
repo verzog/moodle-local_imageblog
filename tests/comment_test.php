@@ -155,7 +155,7 @@ final class comment_test extends \advanced_testcase {
         ]);
         $row = comment::get($id);
         $this->assertSame('Hi there', $row->content);
-        $this->assertSame(FORMAT_PLAIN, (int)$row->contentformat);
+        $this->assertSame((int)FORMAT_PLAIN, (int)$row->contentformat);
         $this->assertSame(1, (int)$row->approved);
         $this->assertSame(2, (int)$row->userid);
         $this->assertNull($row->parentid);

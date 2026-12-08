@@ -65,8 +65,10 @@ switch ($action) {
         if ($parentid > 0) {
             $parent = \local_imageblog\comment::get($parentid);
             // The parent must belong to this post; a reader may only reply to a visible comment.
-            if (!$parent || (int)$parent->postid !== $postid
-                    || ((int)$parent->approved !== 1 && !$canmoderate)) {
+            if (
+                !$parent || (int)$parent->postid !== $postid
+                || ((int)$parent->approved !== 1 && !$canmoderate)
+            ) {
                 throw new moodle_exception('error_commentparent', 'local_imageblog');
             }
         }
