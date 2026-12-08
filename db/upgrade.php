@@ -410,5 +410,20 @@ function xmldb_local_imageblog_upgrade(int $oldversion): bool {
         upgrade_plugin_savepoint(true, 2026120805, 'local', 'imageblog');
     }
 
+    if ($oldversion < 2026120807) {
+        // Records that a moderator set a comment's approved flag locally. The iMIS importer owns
+        // approved for imported comments, so without this a re-import (e.g. once the author's
+        // account resolves and changes the fingerprint) would rewrite approved from the source
+        // status and silently unhide a comment a moderator had hidden. When set, the import leaves
+        // approved untouched.
+        $table = new xmldb_table('local_imageblog_comments');
+        $field = new xmldb_field('localoverride', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'approved');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        upgrade_plugin_savepoint(true, 2026120807, 'local', 'imageblog');
+    }
+
     return true;
 }

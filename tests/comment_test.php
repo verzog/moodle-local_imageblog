@@ -189,6 +189,32 @@ final class comment_test extends \advanced_testcase {
     }
 
     /**
+     * A moderator's local hide of an imported comment survives a later re-import that changes the
+     * comment's fingerprint (for example once its author's Moodle account resolves): the import
+     * must not rewrite approved back to the source status.
+     *
+     * @return void
+     */
+    public function test_local_hide_survives_reimport(): void {
+        $this->resetAfterTest();
+        $post = $this->make_post();
+        // Imported and source-published (approved), with no Moodle author resolved yet.
+        $id = $this->mkcomment($post->id, 'C-1', ['approved' => 1, 'sourcehash' => 'h1']);
+        comment::set_approved($id, 0);
+        $this->assertSame(0, (int)comment::get($id)->approved);
+        $this->assertSame(1, (int)comment::get($id)->localoverride);
+        // A later import refreshes the same comment (still source-published) with a changed
+        // fingerprint — here the author's account now resolves. The local hide must stand, while
+        // other fields still update.
+        $again = $this->mkcomment($post->id, 'C-1', ['approved' => 1, 'userid' => 7, 'sourcehash' => 'h2']);
+        $this->assertSame($id, $again);
+        $row = comment::get($id);
+        $this->assertSame(0, (int)$row->approved);
+        $this->assertSame(1, (int)$row->localoverride);
+        $this->assertSame(7, (int)$row->userid);
+    }
+
+    /**
      * tree_for_post() nests replies under their parents and, when only approved comments are
      * fetched, promotes a reply whose parent is hidden to the top level rather than dropping it.
      *

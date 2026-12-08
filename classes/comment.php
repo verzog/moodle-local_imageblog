@@ -179,10 +179,13 @@ class comment {
      */
     public static function set_approved(int $id, int $approved): void {
         global $DB;
+        // Flag the decision as a local override so a later import does not rewrite approved from
+        // the source status (see upsert_from_source).
         $DB->update_record(self::TABLE, (object)[
-            'id'           => $id,
-            'approved'     => $approved ? 1 : 0,
-            'timemodified' => time(),
+            'id'            => $id,
+            'approved'      => $approved ? 1 : 0,
+            'localoverride' => 1,
+            'timemodified'  => time(),
         ]);
     }
 
@@ -220,6 +223,12 @@ class comment {
         ];
         if ($existing) {
             $record->id = (int)$existing->id;
+            // A moderator's local decision on this comment wins over the source status, so routine
+            // re-synchronisation cannot unhide (or re-show) a comment they moderated. The record
+            // omits localoverride, so update_record leaves that flag as it stands.
+            if (!empty($existing->localoverride)) {
+                $record->approved = (int)$existing->approved;
+            }
             $DB->update_record(self::TABLE, $record);
             return (int)$existing->id;
         }

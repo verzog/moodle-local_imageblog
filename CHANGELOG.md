@@ -44,7 +44,9 @@ the project aims to follow [Semantic Versioning](https://semver.org/).
   existing comments but sees a read-only note instead of the form. The post's
   author, and holders of the new `local/imageblog:moderatecomments` capability,
   can hide or show individual comments (reversibly); hidden comments are visible
-  only to them, marked with a badge. Posting and moderation go through
+  only to them, marked with a badge. A local hide or show of an imported comment
+  is preserved across later imports, so re-synchronisation cannot undo it.
+  Posting and moderation go through
   `comment_action.php` (login, session key and capability checked), and the
   whole section is server-rendered with no added JavaScript.
 

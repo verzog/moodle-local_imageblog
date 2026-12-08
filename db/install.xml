@@ -297,6 +297,7 @@
         <FIELD NAME="content"       TYPE="text" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="contentformat" TYPE="int"  LENGTH="4"   NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="approved"      TYPE="int"  LENGTH="1"   NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="1 = visible; 0 = hidden/unapproved"/>
+        <FIELD NAME="localoverride" TYPE="int"  LENGTH="1"   NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 = a moderator set approved locally, so an import must not overwrite it from the source status"/>
         <FIELD NAME="timecreated"   TYPE="int"  LENGTH="10"  NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="timemodified"  TYPE="int"  LENGTH="10"  NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="sourcesystem"  TYPE="char" LENGTH="20"  NOTNULL="false" SEQUENCE="false" COMMENT="Source system for imported comments, e.g. imis"/>
