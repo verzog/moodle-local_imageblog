@@ -29,7 +29,6 @@ namespace local_imageblog\imis;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\local_imageblog\imis\block_converter::class)]
 final class imis_block_converter_test extends \advanced_testcase {
-
     /** @var string A fixed iMIS base URL used to resolve site-relative addresses. */
     private const BASE = 'https://members.example.org';
 

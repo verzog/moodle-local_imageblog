@@ -37,7 +37,6 @@ use local_imageblog\taxonomy;
  * handled by later increments; this one brings in the posts, their tags and their template label.
  */
 class importer {
-
     /** @var string The source-system marker stored on imported posts. */
     const SOURCE = 'imis';
 
@@ -69,6 +68,8 @@ class importer {
     private ?int $limit;
 
     /**
+     * Prepare an importer: open the iMIS client, converter and user lookup.
+     *
      * @param int|null $fallbackauthorid User id for posts whose iMIS author has no Moodle account
      *                                   (defaults to the admin account).
      * @param bool     $dryrun           Report only; write nothing.
@@ -148,8 +149,10 @@ class importer {
         );
         // Fast skip: the post is unchanged in iMIS since its last import (same UpdatedOn), and we
         // already hold a fingerprint for it.
-        if ($existing && $meta['updated'] !== '' && (string)$existing->sourcehash !== ''
-                && (string)$existing->sourceupdated === $meta['updated']) {
+        if (
+            $existing && $meta['updated'] !== '' && (string)$existing->sourcehash !== ''
+            && (string)$existing->sourceupdated === $meta['updated']
+        ) {
             return 'skipped';
         }
         $detail = $this->client->fetch_post($meta['key']);

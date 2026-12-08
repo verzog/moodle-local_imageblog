@@ -32,7 +32,6 @@ namespace local_imageblog\imis;
  * to iMIS and never takes iMIS credentials of its own — membershipbridge holds them.
  */
 class client {
-
     /** @var string Smart Blogs post entity. */
     const PATH_POSTS = '/api/Smart_Blogs_Blog_Post';
 
@@ -62,6 +61,8 @@ class client {
     }
 
     /**
+     * Open a read-only iMIS client, reusing membershipbridge's configured connection.
+     *
      * @throws \moodle_exception When the membershipbridge iMIS client is unavailable.
      */
     public function __construct() {

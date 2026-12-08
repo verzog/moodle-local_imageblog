@@ -36,7 +36,6 @@ namespace local_imageblog\imis;
  * passed to the constructor.
  */
 class block_converter {
-
     /** @var string[] Block types that are page furniture, never shown as body. */
     const SKIPPED = ['Category', 'Title', 'AuthorName', 'DatePublished', 'CommentCount', 'NoAccess'];
 
@@ -50,6 +49,8 @@ class block_converter {
     private string $baseurl;
 
     /**
+     * Build a converter bound to an iMIS base URL.
+     *
      * @param string $baseurl The iMIS site base URL (e.g. https://members.example.org),
      *                        normally {@see client::base_url()}. Empty drops site-relative links.
      */
@@ -432,7 +433,7 @@ class block_converter {
         $html = (string)preg_replace('#<(style|script)\b[^>]*>.*?</\1>#is', '', $html);
         // A post body should not carry page-level h1s.
         $html = (string)preg_replace('#<(/?)h1\b[^>]*>#i', '<$1h2>', $html);
-        // iMIS writes links to its own pages as [@]path or [~]path (the site root). Both quote
+        // Links to iMIS's own pages are written as [@]path or [~]path (the site root). Both quote
         // styles are handled: iMIS legacy HTML can use single or double quotes, and rewriting
         // happens before clean_text() normalises them.
         $html = (string)preg_replace('#\b(href|src)=(["\'])\[[@~]\]/?#i', '$1=$2/', $html);

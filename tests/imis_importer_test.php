@@ -29,7 +29,6 @@ namespace local_imageblog\imis;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\local_imageblog\imis\importer::class)]
 final class imis_importer_test extends \advanced_testcase {
-
     /** @var array A representative published list row (as name => value). */
     private const META = [
         'key'         => 'abc',
