@@ -116,6 +116,80 @@ class comment {
     }
 
     /**
+     * A post's comments as a nested tree, oldest first at each level. Each returned row gains a
+     * `children` array of its replies (recursively). A reply whose parent is not in the visible set
+     * (for example a reply to a hidden comment, when only approved comments are fetched) is promoted
+     * to the top level rather than dropped.
+     *
+     * @param int  $postid       The post id.
+     * @param bool $approvedonly Only approved (visible) comments. Default true.
+     * @return \stdClass[] The top-level comments, each with a `children` array.
+     */
+    public static function tree_for_post(int $postid, bool $approvedonly = true): array {
+        $flat = self::for_post($postid, $approvedonly);
+        $byid = [];
+        foreach ($flat as $row) {
+            $row->children = [];
+            $byid[(int)$row->id] = $row;
+        }
+        $roots = [];
+        foreach ($flat as $row) {
+            $parentid = (int)($row->parentid ?? 0);
+            if ($parentid > 0 && isset($byid[$parentid])) {
+                $byid[$parentid]->children[] = $row;
+            } else {
+                $roots[] = $row;
+            }
+        }
+        return $roots;
+    }
+
+    /**
+     * Create a comment written on the site (not imported), returning its id.
+     *
+     * @param object $data postid and content (required); userid, authorname and parentid (optional).
+     * @return int
+     */
+    public static function create(object $data): int {
+        global $DB;
+        $content = trim((string)($data->content ?? ''));
+        if ($content === '') {
+            throw new \moodle_exception('error_commentempty', 'local_imageblog');
+        }
+        $now = time();
+        return (int)$DB->insert_record(self::TABLE, (object)[
+            'postid'        => (int)$data->postid,
+            'parentid'      => isset($data->parentid) && (int)$data->parentid > 0 ? (int)$data->parentid : null,
+            'userid'        => isset($data->userid) && (int)$data->userid > 0 ? (int)$data->userid : null,
+            'authorname'    => isset($data->authorname) && $data->authorname !== '' ? (string)$data->authorname : null,
+            'content'       => $content,
+            'contentformat' => FORMAT_PLAIN,
+            'approved'      => 1,
+            'timecreated'   => $now,
+            'timemodified'  => $now,
+        ]);
+    }
+
+    /**
+     * Set a comment's approved (visible) flag.
+     *
+     * @param int $id       The comment id.
+     * @param int $approved 1 to show, 0 to hide.
+     * @return void
+     */
+    public static function set_approved(int $id, int $approved): void {
+        global $DB;
+        // Flag the decision as a local override so a later import does not rewrite approved from
+        // the source status (see upsert_from_source).
+        $DB->update_record(self::TABLE, (object)[
+            'id'            => $id,
+            'approved'      => $approved ? 1 : 0,
+            'localoverride' => 1,
+            'timemodified'  => time(),
+        ]);
+    }
+
+    /**
      * Insert or update a comment imported from a source system, keyed by its source key so a
      * re-import updates it in place. Returns the local comment id. When the stored fingerprint
      * already matches the one supplied, nothing is written and the existing id is returned.
@@ -149,6 +223,12 @@ class comment {
         ];
         if ($existing) {
             $record->id = (int)$existing->id;
+            // A moderator's local decision on this comment wins over the source status, so routine
+            // re-synchronisation cannot unhide (or re-show) a comment they moderated. The record
+            // omits localoverride, so update_record leaves that flag as it stands.
+            if (!empty($existing->localoverride)) {
+                $record->approved = (int)$existing->approved;
+            }
             $DB->update_record(self::TABLE, $record);
             return (int)$existing->id;
         }

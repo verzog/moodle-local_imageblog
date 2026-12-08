@@ -26,6 +26,7 @@ namespace local_imageblog\output;
 
 use local_imageblog\post;
 use local_imageblog\case_post;
+use local_imageblog\comment;
 use local_imageblog\evaluation;
 use local_imageblog\post_type;
 use local_imageblog\rubric;
@@ -114,6 +115,8 @@ class renderer extends plugin_renderer_base {
         $canauthor = has_capability('local/imageblog:createpost', $syscontext);
         $canedit = $canmanage || ($isowner && $canauthor);
         $ispublished = ($post->status === post::STATUS_PUBLISHED);
+        $canpostcomment = has_capability('local/imageblog:comment', $syscontext);
+        $canmoderatecomments = $canedit || has_capability('local/imageblog:moderatecomments', $syscontext);
 
         $context = [
             'id'            => $post->id,
@@ -160,6 +163,7 @@ class renderer extends plugin_renderer_base {
             'evalpanel'     => post_type::is_evaluate($post->posttype)
                 ? $this->build_eval_context($post, (int)$USER->id, $canmanage || ($isowner && $canauthor))
                 : null,
+            'comments'      => $this->build_comments_context($post, $canpostcomment, $canmoderatecomments),
         ];
 
         return $this->render_from_template('local_imageblog/post', $context);
@@ -445,6 +449,88 @@ class renderer extends plugin_renderer_base {
                 'sesskey' => sesskey(),
             ]))->out(false),
         ];
+    }
+
+    /**
+     * Build the Mustache context for the comments section rendered under a post: the threaded
+     * comments, and the flags the template uses to show the post box, reply boxes and moderation
+     * controls. Moderators also see hidden comments (flagged); everyone else sees only approved ones.
+     *
+     * @param post $post        The post.
+     * @param bool $canpost     Whether the viewer may post comments (false = read-only).
+     * @param bool $canmoderate Whether the viewer may hide/show comments.
+     * @return array
+     */
+    private function build_comments_context(post $post, bool $canpost, bool $canmoderate): array {
+        global $DB;
+        $syscontext = \context_system::instance();
+        $tree = comment::tree_for_post($post->id, !$canmoderate);
+
+        // Gather the author ids across the whole tree, then resolve their names in one query.
+        $userids = [];
+        $gather = function (array $nodes) use (&$gather, &$userids): void {
+            foreach ($nodes as $node) {
+                if (!empty($node->userid)) {
+                    $userids[(int)$node->userid] = true;
+                }
+                $gather($node->children);
+            }
+        };
+        $gather($tree);
+        $names = [];
+        if ($userids) {
+            $namefields = implode(', ', \core_user\fields::get_name_fields());
+            [$insql, $inparams] = $DB->get_in_or_equal(array_keys($userids), SQL_PARAMS_NAMED);
+            foreach ($DB->get_records_select('user', "id $insql", $inparams, '', 'id, ' . $namefields) as $u) {
+                $names[(int)$u->id] = fullname($u);
+            }
+        }
+
+        $items = $this->format_comment_nodes($tree, $names, $syscontext);
+        return [
+            'count'       => comment::count_for_post($post->id),
+            'hascomments' => !empty($items),
+            'items'       => $items,
+            'canpost'     => $canpost,
+            'isreadonly'  => !$canpost,
+            'canmoderate' => $canmoderate,
+            'postid'      => $post->id,
+            'sesskey'     => sesskey(),
+            'actionurl'   => (new moodle_url('/local/imageblog/comment_action.php'))->out(false),
+        ];
+    }
+
+    /**
+     * Map a tree of comment records to Mustache context, recursively. The shared flags (postid,
+     * sesskey, actionurl, canpost, canmoderate) come from the enclosing comments context on the
+     * render stack, so each node carries only its own data.
+     *
+     * @param \stdClass[] $nodes The comment nodes (each with a children array).
+     * @param array       $names userid => display name.
+     * @param \context    $ctx   The system context, for formatting.
+     * @return array
+     */
+    private function format_comment_nodes(array $nodes, array $names, \context $ctx): array {
+        $out = [];
+        foreach ($nodes as $node) {
+            if (!empty($node->userid) && isset($names[(int)$node->userid])) {
+                $author = $names[(int)$node->userid];
+            } else if ($node->authorname !== null && $node->authorname !== '') {
+                $author = $node->authorname;
+            } else {
+                $author = get_string('comment_member', 'local_imageblog');
+            }
+            $out[] = [
+                'id'          => (int)$node->id,
+                'authorname'  => $author,
+                'date'        => userdate((int)$node->timecreated, get_string('strftimedatetime', 'langconfig')),
+                'content'     => format_text($node->content, FORMAT_PLAIN, ['context' => $ctx]),
+                'ishidden'    => (int)$node->approved !== 1,
+                'haschildren' => !empty($node->children),
+                'children'    => $this->format_comment_nodes($node->children, $names, $ctx),
+            ];
+        }
+        return $out;
     }
 
     /**

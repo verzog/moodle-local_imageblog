@@ -1,0 +1,87 @@
+{{!
+    @template local_imageblog/comment
+
+    A single comment and, nested beneath it, its replies. This partial includes itself
+    recursively. It is rendered within the comments scope (see comments.mustache), so the
+    shared flags postid, sesskey, actionurl, canpost and canmoderate resolve from that
+    enclosing context on the render stack rather than being repeated on each node.
+
+    Context variables required for this template:
+    * id          int
+    * authorname  string  Already escaped by the renderer.
+    * date        string  Already formatted with userdate().
+    * content     string  Already passed through format_text().
+    * ishidden    bool    True when the comment is not approved (visible to moderators only).
+    * haschildren bool
+    * children    array   Child comments, each with this same shape.
+
+    Example context (json):
+    {
+        "id": 7,
+        "authorname": "Jane Doe",
+        "date": "1 June 2026, 9:00 AM",
+        "content": "<p>Great case.</p>",
+        "ishidden": false,
+        "haschildren": true,
+        "children": [
+            {
+                "id": 8,
+                "authorname": "A member",
+                "date": "1 June 2026, 10:30 AM",
+                "content": "<p>Agreed.</p>",
+                "ishidden": false,
+                "haschildren": false,
+                "children": []
+            }
+        ]
+    }
+}}
+<article class="local-imageblog-comment{{#ishidden}} local-imageblog-comment--hidden{{/ishidden}}" id="comment-{{id}}">
+    <div class="local-imageblog-comment__meta small text-muted">
+        <span class="local-imageblog-comment__author">{{authorname}}</span>
+        <span aria-hidden="true">&middot;</span>
+        <span class="local-imageblog-comment__date">{{date}}</span>
+        {{#ishidden}}
+        <span class="badge bg-warning text-dark">{{#str}}comment_hiddenbadge, local_imageblog{{/str}}</span>
+        {{/ishidden}}
+    </div>
+    <div class="local-imageblog-comment__body">{{{content}}}</div>
+    <div class="local-imageblog-comment__actions">
+        {{#canpost}}
+        <details class="local-imageblog-comment__reply">
+            <summary class="btn btn-link btn-sm px-0">{{#str}}comment_reply, local_imageblog{{/str}}</summary>
+            <form method="post" action="{{actionurl}}" class="mt-2 mb-2">
+                <input type="hidden" name="action" value="add">
+                <input type="hidden" name="postid" value="{{postid}}">
+                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                <input type="hidden" name="parentid" value="{{id}}">
+                <textarea class="form-control" name="content" rows="2" required
+                        aria-label="{{#str}}comment_reply, local_imageblog{{/str}}"></textarea>
+                <button type="submit" class="btn btn-primary btn-sm mt-2">{{#str}}comment_post, local_imageblog{{/str}}</button>
+            </form>
+        </details>
+        {{/canpost}}
+        {{#canmoderate}}
+        <form method="post" action="{{actionurl}}" class="d-inline">
+            <input type="hidden" name="postid" value="{{postid}}">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="commentid" value="{{id}}">
+            {{#ishidden}}
+            <input type="hidden" name="action" value="show">
+            <button type="submit" class="btn btn-link btn-sm px-0">{{#str}}comment_show, local_imageblog{{/str}}</button>
+            {{/ishidden}}
+            {{^ishidden}}
+            <input type="hidden" name="action" value="hide">
+            <button type="submit" class="btn btn-link btn-sm px-0">{{#str}}comment_hide, local_imageblog{{/str}}</button>
+            {{/ishidden}}
+        </form>
+        {{/canmoderate}}
+    </div>
+    {{#haschildren}}
+    <div class="local-imageblog-comment__children">
+        {{#children}}
+            {{> local_imageblog/comment }}
+        {{/children}}
+    </div>
+    {{/haschildren}}
+</article>

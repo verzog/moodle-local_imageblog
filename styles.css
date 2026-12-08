@@ -254,6 +254,45 @@
     font-weight: 600;
 }
 
+.local-imageblog-comments {
+    max-width: 48rem;
+}
+
+.local-imageblog-comments__form textarea {
+    resize: vertical;
+}
+
+.local-imageblog-comment {
+    padding: 0.75rem 0;
+    border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.local-imageblog-comment--hidden {
+    opacity: 0.65;
+}
+
+.local-imageblog-comment__meta {
+    margin-bottom: 0.25rem;
+}
+
+.local-imageblog-comment__author {
+    font-weight: 600;
+}
+
+.local-imageblog-comment__body {
+    white-space: pre-line;
+}
+
+.local-imageblog-comment__actions {
+    margin-top: 0.25rem;
+}
+
+.local-imageblog-comment__children {
+    margin-left: 1.5rem;
+    border-left: 2px solid rgba(0, 0, 0, 0.06);
+    padding-left: 1rem;
+}
+
 @media (max-width: 767px) {
     .local-imageblog-grid--cols-2,
     .local-imageblog-grid--cols-3,
@@ -263,5 +302,10 @@
 
     .local-imageblog-row {
         flex-direction: column;
+    }
+
+    .local-imageblog-comment__children {
+        margin-left: 0.75rem;
+        padding-left: 0.5rem;
     }
 }

@@ -37,6 +37,18 @@ the project aims to follow [Semantic Versioning](https://semver.org/).
   own change check); `--no-comments` skips comment import. Comment data is
   covered by the privacy provider (export and erasure), and a post's comments
   and category links are now removed when the post is deleted.
+- A reader comment section on each post: comments and their replies are shown
+  threaded under the post, newest conversations first at each level. Members
+  with the new `local/imageblog:comment` capability can post a comment or reply
+  inline; anyone who can view the post (including non-members) can read the
+  existing comments but sees a read-only note instead of the form. The post's
+  author, and holders of the new `local/imageblog:moderatecomments` capability,
+  can hide or show individual comments (reversibly); hidden comments are visible
+  only to them, marked with a badge. A local hide or show of an imported comment
+  is preserved across later imports, so re-synchronisation cannot undo it.
+  Posting and moderation go through
+  `comment_action.php` (login, session key and capability checked), and the
+  whole section is server-rendered with no added JavaScript.
 
 ### Changed
 - Moodle 5.1 is now the minimum: the plugin supports Moodle 5.1 to 5.3 LTS, and
