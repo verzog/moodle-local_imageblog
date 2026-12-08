@@ -24,8 +24,6 @@
 
 namespace local_imageblog\imis;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * A thin, read-only wrapper over the iMIS REST client provided and configured by
  * local_membershipbridge. The dependency is soft: Image blog installs and runs
@@ -46,6 +44,9 @@ class client {
 
     /** @var string Smart Blogs subcategory entity. */
     const PATH_SUBCATEGORIES = '/api/Smart_Blogs_Subcategory';
+
+    /** @var string Smart Blogs template entity. */
+    const PATH_TEMPLATES = '/api/Smart_Blogs_Template';
 
     /** @var \local_membershipbridge\rest_client The membershipbridge REST client. */
     private \local_membershipbridge\rest_client $rest;
@@ -125,6 +126,15 @@ class client {
      */
     public function fetch_subcategories(): array {
         return $this->rest->get_all_entities(self::PATH_SUBCATEGORIES, 100);
+    }
+
+    /**
+     * The Smart Blogs templates (their layouts, for labelling which template a post came from).
+     *
+     * @return object[]
+     */
+    public function fetch_templates(): array {
+        return $this->rest->get_all_entities(self::PATH_TEMPLATES, 200);
     }
 
     /**

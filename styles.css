@@ -197,3 +197,71 @@
     color: #6c757d;
     font-size: 0.75rem;
 }
+
+/* Imported iMIS Smart Blogs content: grids, showcases and polls. */
+.local-imageblog-image {
+    margin: 1rem 0;
+}
+
+.local-imageblog-image img {
+    max-width: 100%;
+    height: auto;
+}
+
+.local-imageblog-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.local-imageblog-row > .col-md {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.local-imageblog-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    margin: 1rem 0;
+}
+
+.local-imageblog-grid__item {
+    min-width: 0;
+}
+
+.local-imageblog-grid--cols-2 {
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.local-imageblog-grid--cols-3 {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.local-imageblog-grid--cols-4 {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+.local-imageblog-showcase .figure {
+    margin: 0;
+}
+
+.local-imageblog-poll {
+    margin: 1rem 0;
+}
+
+.local-imageblog-poll__question {
+    font-weight: 600;
+}
+
+@media (max-width: 767px) {
+    .local-imageblog-grid--cols-2,
+    .local-imageblog-grid--cols-3,
+    .local-imageblog-grid--cols-4 {
+        grid-template-columns: 1fr;
+    }
+
+    .local-imageblog-row {
+        flex-direction: column;
+    }
+}

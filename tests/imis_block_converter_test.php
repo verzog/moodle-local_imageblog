@@ -246,4 +246,40 @@ final class imis_block_converter_test extends \advanced_testcase {
         ]);
         $this->assertSame(['a', 'b'], $ids);
     }
+
+    /**
+     * Single-quoted iMIS site links and $/ paths in legacy HTML are absolutised, not just
+     * double-quoted ones (the rewrite runs before clean_text() normalises quotes).
+     *
+     * @return void
+     */
+    public function test_legacy_single_quoted_urls_absolutised(): void {
+        $this->resetAfterTest();
+        $html = "<p><a href='/page'>link</a> <img src='\$/img/b.jpg' alt='b' /></p>";
+        $out = $this->converter()->convert([
+            'content' => [
+                ['type' => 'LegacyHtml', 'props' => ['html' => $html]],
+            ],
+        ]);
+        $this->assertStringContainsString(self::BASE . '/page', $out['body']);
+        $this->assertStringContainsString(self::BASE . '/img/b.jpg', $out['body']);
+    }
+
+    /**
+     * unique_ids() keeps only each template's distinguishing ids, and template_for() picks the
+     * best match, falling back to Legacy/Other.
+     *
+     * @return void
+     */
+    public function test_template_matching(): void {
+        $templates = block_converter::unique_ids([
+            'Case' => ['a', 'b', 'shared'],
+            'News' => ['c', 'shared'],
+        ]);
+        $this->assertSame(['a', 'b'], $templates['Case']);
+        $this->assertSame(['c'], $templates['News']);
+        $this->assertSame('Case', block_converter::template_for(['b', 'shared', 'x'], false, $templates));
+        $this->assertSame('Legacy', block_converter::template_for(['z'], true, $templates));
+        $this->assertSame('Other', block_converter::template_for(['z'], false, $templates));
+    }
 }

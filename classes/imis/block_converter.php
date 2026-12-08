@@ -28,8 +28,6 @@
 
 namespace local_imageblog\imis;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Turns a decoded Smart Blogs post document (its "content" array of blocks) into
  * the body HTML, the public intro, the Conclusion (solution) and its reveal time,
@@ -353,6 +351,47 @@ class block_converter {
     }
 
     /**
+     * Each template's block ids that no other template has — the ids that actually distinguish
+     * it, since templates copied from one another share most of their blocks.
+     *
+     * @param array[] $all Template name => its block ids.
+     * @return array[] Template name => its distinguishing block ids.
+     */
+    public static function unique_ids(array $all): array {
+        $counts = $all ? array_count_values(array_merge(...array_values($all))) : [];
+        $unique = [];
+        foreach ($all as $name => $ids) {
+            $unique[$name] = array_values(array_filter($ids, static fn(string $id): bool => ($counts[$id] ?? 0) === 1));
+        }
+        return $unique;
+    }
+
+    /**
+     * The template a post was made from: the one whose own (distinguishing) blocks it shares most;
+     * "Legacy" for an old HTML post; "Other" when none matches.
+     *
+     * @param string[] $ids       The post's block ids.
+     * @param bool     $legacy    Whether it is an old LegacyHtml post.
+     * @param array[]  $templates Template name => its distinguishing block ids (from unique_ids()).
+     * @return string
+     */
+    public static function template_for(array $ids, bool $legacy, array $templates): string {
+        $best  = '';
+        $score = 0;
+        foreach ($templates as $name => $own) {
+            $shared = count(array_intersect((array)$own, $ids));
+            if ($shared > $score) {
+                $best  = (string)$name;
+                $score = $shared;
+            }
+        }
+        if ($best !== '') {
+            return $best;
+        }
+        return $legacy ? 'Legacy' : 'Other';
+    }
+
+    /**
      * Plain text as paragraphs (a blank line between paragraphs, single line breaks kept).
      *
      * @param string $text  The text.
@@ -393,14 +432,16 @@ class block_converter {
         $html = (string)preg_replace('#<(style|script)\b[^>]*>.*?</\1>#is', '', $html);
         // A post body should not carry page-level h1s.
         $html = (string)preg_replace('#<(/?)h1\b[^>]*>#i', '<$1h2>', $html);
-        // iMIS writes links to its own pages as [@]path or [~]path (the site root).
-        $html = (string)preg_replace('#\b(href|src)="\[[@~]\]/?#i', '$1="/', $html);
-        // Resolve site-root and ~/ links to absolute iMIS URLs.
+        // iMIS writes links to its own pages as [@]path or [~]path (the site root). Both quote
+        // styles are handled: iMIS legacy HTML can use single or double quotes, and rewriting
+        // happens before clean_text() normalises them.
+        $html = (string)preg_replace('#\b(href|src)=(["\'])\[[@~]\]/?#i', '$1=$2/', $html);
+        // Resolve site-root and ~/ links to absolute iMIS URLs (either quote style).
         $html = (string)preg_replace_callback(
-            '#\b(href|src)="(/[^/"][^"]*|~/[^"]*)"#i',
+            '#\b(href|src)=(["\'])(/[^/"\'][^"\']*|~/[^"\']*)\2#i',
             function (array $m): string {
-                $url = $this->absolute_url(html_entity_decode($m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-                return $url === '' ? $m[0] : $m[1] . '="' . s($url) . '"';
+                $url = $this->absolute_url(html_entity_decode($m[3], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                return $url === '' ? $m[0] : $m[1] . '=' . $m[2] . s($url) . $m[2];
             },
             $html
         );
@@ -418,7 +459,7 @@ class block_converter {
      * @return string
      */
     private static function site_paths(string $html): string {
-        return (string)preg_replace('#\b(href|src)="\$/#i', '$1="/', $html);
+        return (string)preg_replace('#\b(href|src)=(["\'])\$/#i', '$1=$2/', $html);
     }
 
     /**

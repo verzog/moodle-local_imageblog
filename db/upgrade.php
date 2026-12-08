@@ -287,5 +287,33 @@ function xmldb_local_imageblog_upgrade(int $oldversion): bool {
         upgrade_plugin_savepoint(true, 2026102000, 'local', 'imageblog');
     }
 
+    if ($oldversion < 2026120801) {
+        // Columns for the iMIS Smart Blogs import: a per-post members-only flag and the
+        // source-system bookkeeping (external key, content fingerprint, update marker and
+        // originating template) that make re-import idempotent.
+        $table = new xmldb_table('local_imageblog_posts');
+
+        $fields = [
+            new xmldb_field('membersonly', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'rubricid'),
+            new xmldb_field('sourcesystem', XMLDB_TYPE_CHAR, '20', null, null, null, null, 'membersonly'),
+            new xmldb_field('sourcekey', XMLDB_TYPE_CHAR, '64', null, null, null, null, 'sourcesystem'),
+            new xmldb_field('sourcehash', XMLDB_TYPE_CHAR, '32', null, null, null, null, 'sourcekey'),
+            new xmldb_field('sourceupdated', XMLDB_TYPE_CHAR, '64', null, null, null, null, 'sourcehash'),
+            new xmldb_field('sourcetemplate', XMLDB_TYPE_CHAR, '255', null, null, null, null, 'sourceupdated'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+
+        $index = new xmldb_index('idx_source', XMLDB_INDEX_NOTUNIQUE, ['sourcesystem', 'sourcekey']);
+        if (!$dbman->index_exists($table, $index)) {
+            $dbman->add_index($table, $index);
+        }
+
+        upgrade_plugin_savepoint(true, 2026120801, 'local', 'imageblog');
+    }
+
     return true;
 }
