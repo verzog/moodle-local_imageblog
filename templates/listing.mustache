@@ -7,7 +7,7 @@
     * cards         array  — see card.mustache
     * hascards      bool
     * filterbar     object — authors, posttypes, assessmentmodes, tags, levels,
-                            keyword, datefrom, dateto, formaction
+                            categories, keyword, datefrom, dateto, formaction
     * pagination    object — show, pages, hasprev, hasnext, prevurl, nexturl
     * cancreate     bool
     * newposturl    string
@@ -28,6 +28,7 @@
             "assessmentmodes": [],
             "tags": [],
             "levels": [],
+            "categories": [],
             "keyword": "",
             "datefrom": "",
             "dateto": ""
@@ -87,6 +88,17 @@
                     </div>
                 </div>
                 <div class="row g-2 mb-2">
+                    {{#filterbar.hascategories}}
+                    <div class="col-md-3">
+                        <label class="form-label small text-muted" for="local-imageblog-filter-category">{{#str}}category, local_imageblog{{/str}}</label>
+                        <select id="local-imageblog-filter-category" name="categoryid" class="form-select form-select-sm">
+                            <option value="">{{#str}}selectcategory, local_imageblog{{/str}}</option>
+                            {{#filterbar.categories}}
+                            <option value="{{id}}" {{#selected}}selected{{/selected}}>{{#ischild}}&mdash;&nbsp;{{/ischild}}{{name}}</option>
+                            {{/filterbar.categories}}
+                        </select>
+                    </div>
+                    {{/filterbar.hascategories}}
                     {{#filterbar.haslevels}}
                     <div class="col-md-3">
                         <label class="form-label small text-muted" for="local-imageblog-filter-level">{{#str}}level, local_imageblog{{/str}}</label>

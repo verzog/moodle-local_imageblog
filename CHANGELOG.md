@@ -7,6 +7,11 @@ the project aims to follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- A category facet on the blog listing. The filter bar gains a Category
+  dropdown listing the taxonomy (subcategories indented beneath their parent);
+  choosing one narrows the listing to that category, and choosing a top-level
+  category also includes posts filed only under one of its subcategories. The
+  choice is preserved across pagination.
 - Import the iMIS Smart Blogs members' blog into Image blog
   (`cli/import_imis.php`, `local_imageblog\imis\*`): posts, intros, tags, the
   source template label, and Case Study detection for posts that carry a

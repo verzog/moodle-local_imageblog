@@ -68,6 +68,7 @@ $filters = [
     'assessmentmode' => optional_param('assessmentmode', '', PARAM_ALPHA),
     'tagid'          => optional_param('tagid', 0, PARAM_INT),
     'levelid'        => optional_param('levelid', 0, PARAM_INT),
+    'categoryid'     => optional_param('categoryid', 0, PARAM_INT),
     'keyword'        => optional_param('keyword', '', PARAM_RAW_TRIMMED),
     'datefrom'       => $datefrom ?: 0,
     'dateto'         => $dateto ?: 0,
