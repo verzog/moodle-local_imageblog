@@ -141,6 +141,81 @@ final class comment_test extends \advanced_testcase {
     }
 
     /**
+     * create() stores a native comment approved by default, as plain text, with the given author.
+     *
+     * @return void
+     */
+    public function test_create(): void {
+        $this->resetAfterTest();
+        $post = $this->make_post();
+        $id = comment::create((object)[
+            'postid'  => $post->id,
+            'userid'  => 2,
+            'content' => '  Hi there  ',
+        ]);
+        $row = comment::get($id);
+        $this->assertSame('Hi there', $row->content);
+        $this->assertSame(FORMAT_PLAIN, (int)$row->contentformat);
+        $this->assertSame(1, (int)$row->approved);
+        $this->assertSame(2, (int)$row->userid);
+        $this->assertNull($row->parentid);
+    }
+
+    /**
+     * create() refuses an empty (or whitespace-only) comment.
+     *
+     * @return void
+     */
+    public function test_create_rejects_empty(): void {
+        $this->resetAfterTest();
+        $post = $this->make_post();
+        $this->expectException(\moodle_exception::class);
+        comment::create((object)['postid' => $post->id, 'content' => '   ']);
+    }
+
+    /**
+     * set_approved() toggles a comment's visibility flag.
+     *
+     * @return void
+     */
+    public function test_set_approved(): void {
+        $this->resetAfterTest();
+        $post = $this->make_post();
+        $id = comment::create((object)['postid' => $post->id, 'content' => 'Body']);
+        comment::set_approved($id, 0);
+        $this->assertSame(0, (int)comment::get($id)->approved);
+        comment::set_approved($id, 1);
+        $this->assertSame(1, (int)comment::get($id)->approved);
+    }
+
+    /**
+     * tree_for_post() nests replies under their parents and, when only approved comments are
+     * fetched, promotes a reply whose parent is hidden to the top level rather than dropping it.
+     *
+     * @return void
+     */
+    public function test_tree_for_post(): void {
+        $this->resetAfterTest();
+        $post = $this->make_post();
+        $root = $this->mkcomment($post->id, 'C-1', ['timecreated' => 100, 'sourcehash' => '1']);
+        $child = $this->mkcomment($post->id, 'C-2', ['parentid' => $root, 'timecreated' => 150, 'sourcehash' => '2']);
+        $hidden = $this->mkcomment($post->id, 'C-3', ['approved' => 0, 'timecreated' => 200, 'sourcehash' => '3']);
+        $orphan = $this->mkcomment($post->id, 'C-4', ['parentid' => $hidden, 'timecreated' => 250, 'sourcehash' => '4']);
+
+        // Approved-only view: the hidden root is gone, so its reply is promoted to the top.
+        $roots = comment::tree_for_post($post->id);
+        $this->assertSame([$root, $orphan], array_map(fn($r) => (int)$r->id, $roots));
+        $this->assertSame([$child], array_map(fn($r) => (int)$r->id, $roots[0]->children));
+        $this->assertSame([], $roots[1]->children);
+
+        // Moderator view: the hidden root and its reply keep their place in the tree.
+        $all = comment::tree_for_post($post->id, false);
+        $this->assertSame([$root, $hidden], array_map(fn($r) => (int)$r->id, $all));
+        $this->assertSame([$child], array_map(fn($r) => (int)$r->id, $all[0]->children));
+        $this->assertSame([$orphan], array_map(fn($r) => (int)$r->id, $all[1]->children));
+    }
+
+    /**
      * Upsert a comment from source for the given post, returning its id.
      *
      * @param int    $postid The post id.

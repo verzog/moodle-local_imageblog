@@ -125,4 +125,29 @@ $capabilities = [
             'manager'        => CAP_ALLOW,
         ],
     ],
+
+    // Post a comment on a blog post. Readers without this (non-members) can still read comments.
+    'local/imageblog:comment' => [
+        'riskbitmask'  => RISK_SPAM,
+        'captype'      => 'write',
+        'contextlevel' => CONTEXT_SYSTEM,
+        'archetypes'   => [
+            'user'           => CAP_ALLOW,
+            'student'        => CAP_ALLOW,
+            'teacher'        => CAP_ALLOW,
+            'editingteacher' => CAP_ALLOW,
+            'manager'        => CAP_ALLOW,
+        ],
+    ],
+
+    // Hide, show or otherwise moderate any comment. A post's own author can always moderate the
+    // comments on their post (through local/imageblog:createpost), so this is for site-wide
+    // moderators who are not the author.
+    'local/imageblog:moderatecomments' => [
+        'captype'      => 'write',
+        'contextlevel' => CONTEXT_SYSTEM,
+        'archetypes'   => [
+            'manager' => CAP_ALLOW,
+        ],
+    ],
 ];

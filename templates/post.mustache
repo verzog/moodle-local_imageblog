@@ -25,6 +25,7 @@
     * casepanel     object — see case_panel.mustache
     * iseval        bool
     * evalpanel     object — see eval_panel.mustache
+    * comments      object — see comments.mustache
 
     Example context (json):
     {
@@ -48,7 +49,8 @@
         "iscase": false,
         "casepanel": null,
         "iseval": false,
-        "evalpanel": null
+        "evalpanel": null,
+        "comments": null
     }
 }}
 <div class="local-imageblog-post">
@@ -111,4 +113,8 @@
             {{> local_imageblog/eval_panel }}
         {{/evalpanel}}
     {{/iseval}}
+
+    {{#comments}}
+        {{> local_imageblog/comments }}
+    {{/comments}}
 </div>

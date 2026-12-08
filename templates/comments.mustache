@@ -1,0 +1,73 @@
+{{!
+    @template local_imageblog/comments
+
+    The comments section shown under a post: the comment count, the box for posting a new
+    comment (or a read-only note), and the threaded list of comments.
+
+    Context variables required for this template:
+    * count       int     Number of visible comments.
+    * hascomments bool
+    * items       array   Top-level comments; see comment.mustache.
+    * canpost     bool    Whether the viewer may post (false shows a read-only note).
+    * isreadonly  bool    Convenience inverse of canpost.
+    * canmoderate bool    Whether the viewer may hide/show comments.
+    * postid      int
+    * sesskey     string
+    * actionurl   string  comment_action.php URL.
+
+    Example context (json):
+    {
+        "count": 1,
+        "hascomments": true,
+        "items": [
+            {
+                "id": 7,
+                "authorname": "Jane Doe",
+                "date": "1 June 2026, 9:00 AM",
+                "content": "<p>Great case.</p>",
+                "ishidden": false,
+                "haschildren": false,
+                "children": []
+            }
+        ],
+        "canpost": true,
+        "isreadonly": false,
+        "canmoderate": false,
+        "postid": 1,
+        "sesskey": "abc123",
+        "actionurl": "https://moodle.local/local/imageblog/comment_action.php"
+    }
+}}
+<section class="local-imageblog-comments mt-5" id="comments">
+    <h2 class="h4 mb-3">
+        {{#str}}comments_heading, local_imageblog{{/str}}
+        <span class="text-muted">({{count}})</span>
+    </h2>
+
+    {{#canpost}}
+    <form method="post" action="{{actionurl}}" class="local-imageblog-comments__form mb-4">
+        <input type="hidden" name="action" value="add">
+        <input type="hidden" name="postid" value="{{postid}}">
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <input type="hidden" name="parentid" value="0">
+        <label class="form-label" for="imageblog-comment-new">{{#str}}comment_add, local_imageblog{{/str}}</label>
+        <textarea class="form-control" id="imageblog-comment-new" name="content" rows="3" required></textarea>
+        <button type="submit" class="btn btn-primary btn-sm mt-2">{{#str}}comment_post, local_imageblog{{/str}}</button>
+    </form>
+    {{/canpost}}
+
+    {{#isreadonly}}
+    <p class="text-muted font-italic">{{#str}}comment_readonly, local_imageblog{{/str}}</p>
+    {{/isreadonly}}
+
+    {{#hascomments}}
+    <div class="local-imageblog-comments__list">
+        {{#items}}
+            {{> local_imageblog/comment }}
+        {{/items}}
+    </div>
+    {{/hascomments}}
+    {{^hascomments}}
+    <p class="text-muted">{{#str}}comments_none, local_imageblog{{/str}}</p>
+    {{/hascomments}}
+</section>
