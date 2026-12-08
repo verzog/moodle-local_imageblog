@@ -213,6 +213,49 @@ final class post_test extends \advanced_testcase {
     }
 
     /**
+     * The category filter narrows to a category, and a parent category also matches posts filed
+     * under one of its subcategories (because the import links a post to both).
+     */
+    public function test_get_published_category_filter(): void {
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        $context = \context_system::instance();
+
+        $derm  = category::save((object)['name' => 'Dermatology']);
+        $sub   = category::save((object)['name' => 'Melanoma', 'parentid' => $derm]);
+        $other = category::save((object)['name' => 'Cardiology']);
+
+        // A post filed under the subcategory is linked to both it and its parent, as the import does.
+        $postsub = post::save((object)[
+            'title'  => 'A melanoma case',
+            'status' => post::STATUS_PUBLISHED,
+        ], $context);
+        category::set_for_post($postsub, [$derm, $sub]);
+
+        $postother = post::save((object)[
+            'title'  => 'A cardiology case',
+            'status' => post::STATUS_PUBLISHED,
+        ], $context);
+        category::set_for_post($postother, [$other]);
+
+        // The subcategory matches only its own post.
+        $bysub = post::get_published(['categoryid' => $sub]);
+        $this->assertSame(1, $bysub['total']);
+        $this->assertSame($postsub, $bysub['posts'][0]->id);
+
+        // The parent category also matches the post filed under its subcategory.
+        $byparent = post::get_published(['categoryid' => $derm]);
+        $this->assertSame(1, $byparent['total']);
+        $this->assertSame($postsub, $byparent['posts'][0]->id);
+
+        // A different category matches only its own post.
+        $byother = post::get_published(['categoryid' => $other]);
+        $this->assertSame(1, $byother['total']);
+        $this->assertSame($postother, $byother['posts'][0]->id);
+    }
+
+    /**
      * Status + scope filter narrows to drafts, optionally limited to the viewer's own posts.
      */
     public function test_get_published_status_and_mineonly_filters(): void {

@@ -713,6 +713,16 @@ class renderer extends plugin_renderer_base {
             ];
         }
 
+        $currentcategory = (int)($filters['categoryid'] ?? 0);
+        $categories = array_map(function ($c) use ($currentcategory) {
+            return [
+                'id'       => (int)$c['id'],
+                'name'     => $c['name'],
+                'ischild'  => !empty($c['ischild']),
+                'selected' => ((int)$c['id'] === $currentcategory),
+            ];
+        }, $taxonomy['categories'] ?? []);
+
         $currentstatus = (string)($filters['status'] ?? '');
         $statusoptions = [];
         if (!empty($filters['canseestatuses'])) {
@@ -738,6 +748,8 @@ class renderer extends plugin_renderer_base {
             'tags'            => $mark($taxonomy['tags'] ?? [], (int)($filters['tagid'] ?? 0)),
             'levels'          => $mark($taxonomy['levels'] ?? [], (int)($filters['levelid'] ?? 0)),
             'haslevels'       => !empty($taxonomy['levels'] ?? []),
+            'categories'      => $categories,
+            'hascategories'   => !empty($categories),
             'keyword'         => $filters['keyword'] ?? '',
             'datefrom'        => $filters['datefromraw'] ?? '',
             'dateto'          => $filters['datetoraw'] ?? '',

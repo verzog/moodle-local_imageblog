@@ -205,6 +205,14 @@ class post {
             $params['levelid'] = (int)$filters['levelid'];
         }
 
+        if (!empty($filters['categoryid'])) {
+            // Posts are linked to both their category and subcategory, so filtering by a top-level
+            // category also returns posts filed only under one of its subcategories.
+            $joins .= ' JOIN {local_imageblog_post_categories} pc ON pc.postid = p.id ';
+            $where[]              = 'pc.categoryid = :categoryid';
+            $params['categoryid'] = (int)$filters['categoryid'];
+        }
+
         if (!empty($filters['datefrom'])) {
             $where[]            = 'p.timepublished >= :datefrom';
             $params['datefrom'] = (int)$filters['datefrom'];

@@ -136,10 +136,21 @@ function local_imageblog_get_taxonomy(): array {
         return ['id' => (int)$l->id, 'name' => $l->name];
     }, $levelrecords);
 
+    // Flattened for a single select: each top-level category is followed by its subcategories,
+    // which carry ischild so the listing can indent them.
+    $categories = array_map(function ($c) {
+        return [
+            'id'      => (int)$c->id,
+            'name'    => $c->name,
+            'ischild' => !empty($c->parentid),
+        ];
+    }, \local_imageblog\category::all());
+
     return [
-        'authors' => array_values($authors),
-        'tags'    => array_values($tags),
-        'levels'  => array_values($levels),
+        'authors'    => array_values($authors),
+        'tags'       => array_values($tags),
+        'levels'     => array_values($levels),
+        'categories' => array_values($categories),
     ];
 }
 
