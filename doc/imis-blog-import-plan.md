@@ -14,7 +14,7 @@
 - **Unread:** **both** — track unread at the post level *and* the comment level.
 - **Timing:** both a one-time migration and an ongoing daily sync (so idempotency per §7 is mandatory).
 - **Conclusion posts** import as Patient Case / Case Study types. **membershipbridge** will be installed and reused.
-- **Still open:** Q-E (is the *whole* blog members-only, or only iMIS-imported posts?).
+- **Members-only scope:** only iMIS-imported posts are members-only, via a **per-post flag**; native Image blog posts keep the existing view behaviour. All decisions are now settled.
 
 ---
 
@@ -205,5 +205,6 @@ Each phase is one or more PRs, one concern each, off the plugin's latest `main` 
 - **CPD:** both — migrate history *and* recompute going forward (§6).
 - **Unread:** both — post level *and* comment level (§6b).
 
-**Still open:**
-- **Q-E (members-only scope):** is the *whole* Image blog members-only, or only the posts imported from iMIS? This decides whether we gate `local/imageblog:view` site-wide or add a per-post "members only" flag so native and imported posts can differ.
+- **Members-only scope:** only iMIS-imported posts are members-only. Add a per-post `membersonly` flag (column on `local_imageblog_posts`, added with the source-key columns in Phase 2 and set by the importer); native posts keep the existing `local/imageblog:view` behaviour. Enforcement (pages, feeds, REST, search) lands in Phase 4.
+
+**All open questions are now resolved.**
