@@ -162,10 +162,14 @@ class importer {
             '*',
             IGNORE_MULTIPLE
         );
-        // Fast skip: the post is unchanged in iMIS since its last import (same UpdatedOn), and we
-        // already hold a fingerprint for it.
+        // Pictures still to copy: an existing post whose iMIS pictures have not been localised
+        // (imported before picture copying existed, imported with --no-images, or a download that
+        // failed) must be reprocessed when we are localising, even if its content is unchanged.
+        $needsimages = $existing && $this->localiseimages && (int)$existing->sourceimages !== 1;
+        // Fast skip: the post is unchanged in iMIS since its last import (same UpdatedOn), we
+        // already hold a fingerprint for it, and its pictures are already local.
         if (
-            $existing && $meta['updated'] !== '' && (string)$existing->sourcehash !== ''
+            $existing && !$needsimages && $meta['updated'] !== '' && (string)$existing->sourcehash !== ''
             && (string)$existing->sourceupdated === $meta['updated']
         ) {
             return 'skipped';
@@ -180,8 +184,9 @@ class importer {
         $feature = $parts['header'] !== '' ? $parts['header'] : $meta['thumbnail'];
         $template = block_converter::template_for($parts['ids'], $parts['legacy'], $this->templates);
         $hash = self::source_hash($meta, $parts, $feature, $template);
-        if ($existing && (string)$existing->sourcehash === $hash) {
-            // Unchanged content: refresh the update marker so later runs can fast-skip it.
+        if ($existing && !$needsimages && (string)$existing->sourcehash === $hash) {
+            // Unchanged content and pictures already local: refresh the update marker so later
+            // runs can fast-skip it.
             if (!$this->dryrun && $meta['updated'] !== '' && (string)$existing->sourceupdated !== $meta['updated']) {
                 $DB->set_field('local_imageblog_posts', 'sourceupdated', $meta['updated'], ['id' => $existing->id]);
             }
@@ -212,9 +217,11 @@ class importer {
             throw $e;
         }
         // Copy pictures after the post is committed: downloads and file writes stay out of the
-        // transaction, and a picture failure never undoes an otherwise-good import.
+        // transaction, and a picture failure never undoes an otherwise-good import. The flag is
+        // set only when every picture copied, so a run that left some remote retries them next time.
         if ($this->localiseimages) {
-            $this->localise($postid, $record, $this->converter->address($feature), $log, $meta['title']);
+            $done = $this->localise($postid, $record, $this->converter->address($feature), $log, $meta['title']);
+            $DB->set_field('local_imageblog_posts', 'sourceimages', $done ? 1 : 0, ['id' => $postid]);
         }
         return $existing ? 'updated' : 'created';
     }
@@ -230,9 +237,9 @@ class importer {
      * @param string    $feature The resolved featured-picture address.
      * @param callable  $log     Progress sink.
      * @param string    $title   The post title, for notes.
-     * @return void
+     * @return bool Whether every picture was copied (so the post's pictures are fully local).
      */
-    private function localise(int $postid, \stdClass $record, string $feature, callable $log, string $title): void {
+    private function localise(int $postid, \stdClass $record, string $feature, callable $log, string $title): bool {
         global $DB;
         try {
             $this->media->reset();
@@ -258,8 +265,10 @@ class importer {
             if ($this->media->failed() > 0) {
                 $log(sprintf('  %s: %d picture(s) left on the iMIS site.', $title, $this->media->failed()));
             }
+            return $this->media->failed() === 0;
         } catch (\Throwable $e) {
             $log(sprintf('  %s: pictures could not be copied (%s).', $title, $e->getMessage()));
+            return false;
         }
     }
 
@@ -367,6 +376,7 @@ class importer {
             'sourcehash'        => $hash,
             'sourceupdated'     => $meta['updated'],
             'sourcetemplate'    => $template,
+            'sourceimages'      => 0,
         ];
     }
 

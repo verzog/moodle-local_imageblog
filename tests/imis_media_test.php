@@ -48,9 +48,11 @@ final class imis_media_test extends \advanced_testcase {
         $urls = media::image_urls($html, self::BASE);
         $this->assertContains(self::BASE . '/img/case.jpg', $urls);
         $this->assertContains(self::BASE . '/files/full.PNG?v=2', $urls);
-        // Other host, extension-less handler, and the duplicate are all excluded.
+        // An extension-less iMIS handler in an <img> is localised too (its type is sniffed later).
+        $this->assertContains(self::BASE . '/handler/GetImage?id=7', $urls);
+        // Another host is left alone, and the duplicate appears only once.
         $this->assertNotContains('https://other.example.com/x.png', $urls);
-        $this->assertCount(2, $urls);
+        $this->assertCount(3, $urls);
     }
 
     /**
@@ -98,6 +100,9 @@ final class imis_media_test extends \advanced_testcase {
         $this->assertStringNotContainsString(self::BASE, $out);
         // No map leaves the HTML untouched.
         $this->assertSame($html, media::rewrite($html, []));
+        // A reserved character in the stored name is URL-encoded as a path segment.
+        $enc = media::rewrite('<img src="' . self::BASE . '/x">', [self::BASE . '/x' => 'case#1.jpg']);
+        $this->assertStringContainsString('src="@@PLUGINFILE@@/case%231.jpg"', $enc);
     }
 
     /**

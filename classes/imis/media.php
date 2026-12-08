@@ -204,28 +204,44 @@ class media {
         if ($this->base === '' || strpos($url, $this->base . '/') !== 0) {
             return null;
         }
+        // Collect the body through a write callback that aborts once MAX_BYTES is reached, so an
+        // oversized (or endless) response cannot buffer until the PHP process runs out of memory
+        // and dies with an unrecoverable fatal error. Memory stays bounded to about one chunk over
+        // the limit.
+        $buffer = '';
+        $toobig = false;
+        $sink = static function ($handle, string $chunk) use (&$buffer, &$toobig): int {
+            $buffer .= $chunk;
+            if (strlen($buffer) > self::MAX_BYTES) {
+                $toobig = true;
+                return 0;
+            }
+            return strlen($chunk);
+        };
         $curl = new \curl();
-        $bytes = $curl->get($url, [], [
+        $curl->get($url, [], [
             'CURLOPT_TIMEOUT'        => 30,
             'CURLOPT_CONNECTTIMEOUT' => 10,
             'CURLOPT_FOLLOWLOCATION' => 1,
             'CURLOPT_MAXREDIRS'      => 3,
+            'CURLOPT_WRITEFUNCTION'  => $sink,
         ]);
         $info = $curl->get_info();
-        if ($curl->get_errno() || (int)($info['http_code'] ?? 0) !== 200) {
+        if ($toobig || $curl->get_errno() || (int)($info['http_code'] ?? 0) !== 200) {
             return null;
         }
-        if (!is_string($bytes) || $bytes === '' || strlen($bytes) > self::MAX_BYTES) {
-            return null;
-        }
-        return $bytes;
+        return $buffer !== '' ? $buffer : null;
     }
 
     /**
-     * The iMIS picture addresses in some HTML (in a src or href attribute), as written there.
+     * The iMIS picture addresses in some HTML (in an img src, or an href to a picture file), as
+     * written there.
      *
-     * Only addresses under the iMIS base URL with an image extension are returned (a query string
-     * is allowed, e.g. case.jpg?v=2); each address appears once.
+     * An img src under the iMIS base URL is taken whatever its extension, because iMIS serves many
+     * pictures from an extension-less handler (e.g. GetImage?id=7); the real type is sniffed from
+     * the downloaded bytes ({@see sniff_name()}), and anything that is not an image is left in
+     * place. An href is taken only when it points at a picture file (a linked full-size image), to
+     * avoid downloading ordinary page links. Each address appears once.
      *
      * @param string $html The HTML to scan.
      * @param string $base The iMIS site base URL (no trailing slash).
@@ -235,9 +251,15 @@ class media {
         if ($html === '' || $base === '') {
             return [];
         }
-        $pattern = '#\b(?:src|href)="(' . preg_quote($base, '#')
-            . '/[^"?\#]+\.(?:jpe?g|png|gif|webp)(?:\?[^"\#]*)?)"#i';
-        return preg_match_all($pattern, $html, $found) ? array_values(array_unique($found[1])) : [];
+        $quoted = preg_quote($base, '#');
+        $urls = [];
+        if (preg_match_all('#<img\b[^>]*?\bsrc="(' . $quoted . '/[^"]+)"#i', $html, $found)) {
+            $urls = array_merge($urls, $found[1]);
+        }
+        if (preg_match_all('#\bhref="(' . $quoted . '/[^"?\#]+\.(?:jpe?g|png|gif|webp)(?:\?[^"\#]*)?)"#i', $html, $found)) {
+            $urls = array_merge($urls, $found[1]);
+        }
+        return array_values(array_unique($urls));
     }
 
     /**
@@ -301,7 +323,9 @@ class media {
         }
         $pairs = [];
         foreach ($map as $attr => $name) {
-            $pairs['"' . $attr . '"'] = '"@@PLUGINFILE@@/' . $name . '"';
+            // Encode the file name as a URL path segment: a reserved character such as '#' in the
+            // name would otherwise start a fragment and point the browser at the wrong file.
+            $pairs['"' . $attr . '"'] = '"@@PLUGINFILE@@/' . rawurlencode($name) . '"';
         }
         return strtr($html, $pairs);
     }

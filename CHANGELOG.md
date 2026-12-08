@@ -15,8 +15,11 @@ the project aims to follow [Semantic Versioning](https://semver.org/).
   changed ones. Pictures referenced by a post (the featured image and the
   images embedded in its body and case outcome) are copied from the iMIS site
   into the plugin's own file storage and served through `pluginfile.php`;
-  `--no-images` leaves them linked to iMIS. Requires `local_membershipbridge`
-  for the iMIS connection, which is otherwise optional.
+  `--no-images` leaves them linked to iMIS. Picture copying is tracked per
+  post, so a later run copies pictures for posts imported before this (or with
+  `--no-images`) and retries any whose download failed, without waiting for the
+  source content to change. Requires `local_membershipbridge` for the iMIS
+  connection, which is otherwise optional.
 
 ### Changed
 - Moodle 5.1 is now the minimum: the plugin supports Moodle 5.1 to 5.3 LTS, and
