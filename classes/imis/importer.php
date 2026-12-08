@@ -67,6 +67,9 @@ class importer {
     /** @var array[] Local category ids keyed by iMIS source key: ['cat' => [key => id], 'sub' => [key => id]]. */
     private array $categories = ['cat' => [], 'sub' => []];
 
+    /** @var bool Whether both category feeds loaded fully this run, so posts may be (re)linked. */
+    private bool $categoriesready = false;
+
     /** @var int The user posts are attributed to when the iMIS author has no Moodle account. */
     private int $fallbackauthorid;
 
@@ -127,9 +130,11 @@ class importer {
         };
         $report = ['read' => 0, 'created' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0, 'notes' => []];
         $this->templates = $this->load_templates();
-        // Upsert the category tree once up front, so each post can be linked by its source keys. In
-        // dry-run we write nothing and leave the map empty (one() returns before any linking anyway).
-        $this->categories = $this->dryrun ? ['cat' => [], 'sub' => []] : $this->load_categories();
+        // Upsert the category tree once up front, so each post can be linked by its source keys.
+        // In dry-run we write nothing. categoriesready stays false unless both feeds load fully, so a
+        // transient feed failure never rebuilds a post's links from an empty or partial tree.
+        $this->categories = ['cat' => [], 'sub' => []];
+        $this->categoriesready = $this->dryrun ? false : $this->load_categories();
         $count = 0;
         foreach ($this->client->fetch_posts() as $row) {
             if ($this->limit !== null && $count >= $this->limit) {
@@ -174,10 +179,17 @@ class importer {
         // (imported before picture copying existed, imported with --no-images, or a download that
         // failed) must be reprocessed when we are localising, even if its content is unchanged.
         $needsimages = $existing && $this->localiseimages && (int)$existing->sourceimages !== 1;
+        // Category links still to apply: an existing post whose links are not yet in sync (imported
+        // before this taxonomy existed, or written during a run whose category feed was unavailable)
+        // must be reprocessed when the feed is loaded, even if its content is unchanged. The content
+        // fingerprint already covers the category keys, so without this flag such a post would be
+        // fast-skipped and never linked.
+        $needscats = $existing && $this->categoriesready && (int)$existing->sourcecats !== 1;
+        $needswork = $needsimages || $needscats;
         // Fast skip: the post is unchanged in iMIS since its last import (same UpdatedOn), we
-        // already hold a fingerprint for it, and its pictures are already local.
+        // already hold a fingerprint for it, and its pictures and category links are already in sync.
         if (
-            $existing && !$needsimages && $meta['updated'] !== '' && (string)$existing->sourcehash !== ''
+            $existing && !$needswork && $meta['updated'] !== '' && (string)$existing->sourcehash !== ''
             && (string)$existing->sourceupdated === $meta['updated']
         ) {
             return 'skipped';
@@ -192,9 +204,9 @@ class importer {
         $feature = $parts['header'] !== '' ? $parts['header'] : $meta['thumbnail'];
         $template = block_converter::template_for($parts['ids'], $parts['legacy'], $this->templates);
         $hash = self::source_hash($meta, $parts, $feature, $template);
-        if ($existing && !$needsimages && (string)$existing->sourcehash === $hash) {
-            // Unchanged content and pictures already local: refresh the update marker so later
-            // runs can fast-skip it.
+        if ($existing && !$needswork && (string)$existing->sourcehash === $hash) {
+            // Unchanged content, pictures local and category links in sync: refresh the update
+            // marker so later runs can fast-skip it.
             if (!$this->dryrun && $meta['updated'] !== '' && (string)$existing->sourceupdated !== $meta['updated']) {
                 $DB->set_field('local_imageblog_posts', 'sourceupdated', $meta['updated'], ['id' => $existing->id]);
             }
@@ -207,6 +219,10 @@ class importer {
         $authorid = $this->resolve_author($meta['author']);
         $now = time();
         $record = self::build_record($meta, $parts, $authorid, $template, $hash, $now);
+        // Category links are synced only when the feed loaded fully this run; otherwise leave the
+        // post pending (flag 0) and do not touch its existing links below, so a transient feed
+        // failure never discards valid assignments.
+        $record->sourcecats = $this->categoriesready ? 1 : 0;
         $tagids = $this->resolve_tags($meta['tags']);
         $transaction = $DB->start_delegated_transaction();
         try {
@@ -219,7 +235,9 @@ class importer {
                 $postid = (int)$DB->insert_record('local_imageblog_posts', $record);
             }
             post::set_taxonomy($postid, $tagids, []);
-            category::set_for_post($postid, $this->post_category_ids($meta));
+            if ($this->categoriesready) {
+                category::set_for_post($postid, $this->post_category_ids($meta));
+            }
             $transaction->allow_commit();
         } catch (\Throwable $e) {
             $transaction->rollback($e);
@@ -386,6 +404,7 @@ class importer {
             'sourceupdated'     => $meta['updated'],
             'sourcetemplate'    => $template,
             'sourceimages'      => 0,
+            'sourcecats'        => 0,
         ];
     }
 
@@ -562,20 +581,22 @@ class importer {
     }
 
     /**
-     * Upsert the iMIS Smart Blogs categories and subcategories into the local taxonomy, returning
-     * the local ids keyed by source key. Categories are upserted first (so a subcategory can point
-     * at its parent); a subcategory whose parent is unknown is stored as a top-level category. A
-     * read failure for either feed is non-fatal: the import proceeds with whatever was loaded.
+     * Upsert the iMIS Smart Blogs categories and subcategories into the local taxonomy, storing the
+     * local ids keyed by source key in {@see $categories}. Categories are upserted first (so a
+     * subcategory can point at its parent); a subcategory whose parent is unknown is stored as a
+     * top-level category. Returns whether both feeds loaded fully: a read failure for either leaves
+     * posts' category links untouched this run (the import of the posts themselves still proceeds),
+     * so a transient outage never rebuilds links from an empty or partial tree.
      *
-     * @return array[] ['cat' => [CategoryKey => id], 'sub' => [SubcategoryKey => id]].
+     * @return bool Whether both feeds loaded, so posts may be (re)linked this run.
      */
-    private function load_categories(): array {
-        $map = ['cat' => [], 'sub' => []];
+    private function load_categories(): bool {
+        $this->categories = ['cat' => [], 'sub' => []];
         $order = 0;
         try {
             $categories = $this->client->fetch_categories();
         } catch (\Throwable $e) {
-            $categories = [];
+            return false;
         }
         foreach ($categories as $row) {
             $key = trim((string)client::prop($row, 'CategoryKey'));
@@ -583,12 +604,12 @@ class importer {
             if ($key === '' || $name === '') {
                 continue;
             }
-            $map['cat'][$key] = category::upsert_from_source(self::SOURCE, $key, $name, null, $order++);
+            $this->categories['cat'][$key] = category::upsert_from_source(self::SOURCE, $key, $name, null, $order++);
         }
         try {
             $subcategories = $this->client->fetch_subcategories();
         } catch (\Throwable $e) {
-            return $map;
+            return false;
         }
         foreach ($subcategories as $row) {
             $key = trim((string)client::prop($row, 'SubcategoryKey'));
@@ -597,10 +618,10 @@ class importer {
                 continue;
             }
             $parentkey = trim((string)client::prop($row, 'ParentCategoryKey'));
-            $parentid = $parentkey !== '' ? ($map['cat'][$parentkey] ?? null) : null;
-            $map['sub'][$key] = category::upsert_from_source(self::SOURCE, $key, $name, $parentid, $order++);
+            $parentid = $parentkey !== '' ? ($this->categories['cat'][$parentkey] ?? null) : null;
+            $this->categories['sub'][$key] = category::upsert_from_source(self::SOURCE, $key, $name, $parentid, $order++);
         }
-        return $map;
+        return true;
     }
 
     /**

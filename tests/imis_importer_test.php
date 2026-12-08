@@ -163,5 +163,9 @@ final class imis_importer_test extends \advanced_testcase {
         $this->assertSame('none', $record->assessmentmode);
         $this->assertNull($record->caserevealat);
         $this->assertSame(1, $record->membersonly);
+        // Both source-sync flags start pending, so a fresh post is localised and category-linked on
+        // its first run; the importer flips them to 1 once each is done.
+        $this->assertSame(0, $record->sourceimages);
+        $this->assertSame(0, $record->sourcecats);
     }
 }
