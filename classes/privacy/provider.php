@@ -160,6 +160,16 @@ class provider implements
             'privacy:metadata:reactions'
         );
 
+        $collection->add_database_table(
+            'local_imageblog_postreads',
+            [
+                'userid'   => 'privacy:metadata:postreads:userid',
+                'postid'   => 'privacy:metadata:postreads:postid',
+                'timeread' => 'privacy:metadata:postreads:timeread',
+            ],
+            'privacy:metadata:postreads'
+        );
+
         $collection->add_subsystem_link('core_files', [], 'privacy:metadata:files');
 
         return $collection;
@@ -187,11 +197,12 @@ class provider implements
                         OR EXISTS (SELECT 1 FROM {local_imageblog_evals} WHERE userid = :u7)
                         OR EXISTS (SELECT 1 FROM {local_imageblog_comments} WHERE userid = :u8)
                         OR EXISTS (SELECT 1 FROM {local_imageblog_reactions} WHERE userid = :u9)
+                        OR EXISTS (SELECT 1 FROM {local_imageblog_postreads} WHERE userid = :u10)
                         OR EXISTS (SELECT 1 FROM {local_imageblog_subs} WHERE userid = :u6))";
         $contextlist->add_from_sql($sql, [
             'contextlevel' => CONTEXT_SYSTEM,
             'u1' => $userid, 'u2' => $userid, 'u3' => $userid, 'u4' => $userid, 'u5' => $userid,
-            'u6' => $userid, 'u7' => $userid, 'u8' => $userid, 'u9' => $userid,
+            'u6' => $userid, 'u7' => $userid, 'u8' => $userid, 'u9' => $userid, 'u10' => $userid,
         ]);
 
         return $contextlist;
@@ -217,6 +228,7 @@ class provider implements
         $sql = "SELECT userid FROM {local_imageblog_comments} WHERE userid IS NOT NULL";
         $userlist->add_from_sql('userid', $sql, []);
         $userlist->add_from_sql('userid', "SELECT userid FROM {local_imageblog_reactions}", []);
+        $userlist->add_from_sql('userid', "SELECT userid FROM {local_imageblog_postreads}", []);
         $userlist->add_from_sql('userid', "SELECT userid FROM {local_imageblog_subs}", []);
     }
 
@@ -359,6 +371,17 @@ class provider implements
                 writer::with_context($context)
                     ->export_data([$pluginname, 'reaction-' . $r->id], $data);
             }
+
+            // Per-post read timestamps used for unread and new-comment indicators.
+            $reads = $DB->get_records('local_imageblog_postreads', ['userid' => $user->id]);
+            foreach ($reads as $read) {
+                $data = (object)[
+                    'postid'   => (int)$read->postid,
+                    'timeread' => \core_privacy\local\request\transform::datetime($read->timeread),
+                ];
+                writer::with_context($context)
+                    ->export_data([$pluginname, 'postread-' . $read->id], $data);
+            }
         }
     }
 
@@ -389,6 +412,8 @@ class provider implements
         $DB->delete_records('local_imageblog_comments', null);
         // Reactions are purely per-user data — wipe them all.
         $DB->delete_records('local_imageblog_reactions', null);
+        // Post-read markers are purely per-user data — wipe them all.
+        $DB->delete_records('local_imageblog_postreads', null);
     }
 
     /**
@@ -488,6 +513,8 @@ class provider implements
         }
         // Reactions (likes and saves) belonging to the listed users.
         $DB->delete_records_select('local_imageblog_reactions', "userid $insql", $inparams);
+        // Post-read markers belonging to the listed users.
+        $DB->delete_records_select('local_imageblog_postreads', "userid $insql", $inparams);
     }
 
     /**
@@ -601,6 +628,7 @@ class provider implements
         // levels).
         $DB->delete_records_select('local_imageblog_comments', "postid $insql", $inparams);
         $DB->delete_records_select('local_imageblog_reactions', "postid $insql", $inparams);
+        $DB->delete_records_select('local_imageblog_postreads', "postid $insql", $inparams);
         $DB->delete_records_select('local_imageblog_post_categories', "postid $insql", $inparams);
         $DB->delete_records_select('local_imageblog_post_tags', "postid $insql", $inparams);
         $DB->delete_records_select('local_imageblog_post_levels', "postid $insql", $inparams);

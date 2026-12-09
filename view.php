@@ -69,6 +69,13 @@ if (
     \local_imageblog\case_post::award_view_if_eligible($post->id, (int)$USER->id);
 }
 
+// Record that this user has now read the post, which clears its unread indicators and resets the
+// baseline for counting new comments. A side effect kept here (not in the renderer) so reads stay
+// side-effect-free. Guests are not tracked.
+if (isloggedin() && !isguestuser()) {
+    \local_imageblog\readstate::mark_read($post->id, (int)$USER->id);
+}
+
 $PAGE->set_context($context);
 $PAGE->set_url(new moodle_url('/local/imageblog/view.php', ['id' => $id]));
 $PAGE->set_title(format_string($post->title));

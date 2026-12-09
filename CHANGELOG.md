@@ -7,6 +7,14 @@ the project aims to follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Unread tracking for signed-in readers (`local_imageblog\readstate`, table
+  `local_imageblog_postreads`). Opening a post records when the reader last read
+  it. On the listing, a post the reader has not opened shows a **New** badge when
+  it was published within the last 14 days, and a post they have read shows a
+  count of approved comments posted since (for example _3 new comments_). Guests
+  see neither. The read timestamps are covered by the privacy provider (export
+  and erasure). After upgrading, no action is required; tracking begins the next
+  time each reader opens a post.
 - Reader engagement: **likes** and **saved posts** (`local_imageblog\reaction`,
   table `local_imageblog_reactions`). A reader can like a post (a public total
   shown on the post page and on its listing card) and save it (a private

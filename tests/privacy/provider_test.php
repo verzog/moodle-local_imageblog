@@ -29,6 +29,7 @@ use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
 use local_imageblog\post;
+use local_imageblog\readstate;
 
 /**
  * Privacy provider tests for local_imageblog.
@@ -204,5 +205,42 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         provider::delete_data_for_all_users_in_context(\context_system::instance());
 
         $this->assertSame(0, $DB->count_records('local_imageblog_posts'));
+    }
+
+    public function test_postreads_are_discovered_exported_and_erased(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $author = $this->getDataGenerator()->create_user();
+        $reader = $this->getDataGenerator()->create_user();
+        $postid = $this->create_post_for($author);
+
+        // The reader has authored nothing; their only footprint is having read the post.
+        readstate::mark_read($postid, (int)$reader->id);
+
+        // The read alone places the reader in the system context and the user list.
+        $contexts = provider::get_contexts_for_userid((int)$reader->id)->get_contexts();
+        $this->assertCount(1, $contexts);
+        $userlist = new userlist(\context_system::instance(), 'local_imageblog');
+        provider::get_users_in_context($userlist);
+        $this->assertContains((int)$reader->id, $userlist->get_userids());
+
+        // The read is exported for the reader.
+        $context = \context_system::instance();
+        provider::export_user_data(new approved_contextlist($reader, 'local_imageblog', [$context->id]));
+        $data = writer::with_context($context)->get_data([
+            get_string('pluginname', 'local_imageblog'),
+            'postread-' . $DB->get_field('local_imageblog_postreads', 'id', ['userid' => $reader->id]),
+        ]);
+        $this->assertSame($postid, $data->postid);
+
+        // Erasing the reader clears their read rows but leaves the post intact.
+        provider::delete_data_for_user(new approved_contextlist($reader, 'local_imageblog', [$context->id]));
+        $this->assertSame(0, $DB->count_records('local_imageblog_postreads', ['userid' => $reader->id]));
+        $this->assertTrue($DB->record_exists('local_imageblog_posts', ['id' => $postid]));
+
+        // Deleting the whole context purges any remaining reads.
+        readstate::mark_read($postid, (int)$author->id);
+        provider::delete_data_for_all_users_in_context($context);
+        $this->assertSame(0, $DB->count_records('local_imageblog_postreads'));
     }
 }

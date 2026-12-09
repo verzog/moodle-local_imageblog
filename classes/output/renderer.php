@@ -30,6 +30,7 @@ use local_imageblog\comment;
 use local_imageblog\evaluation;
 use local_imageblog\post_type;
 use local_imageblog\reaction;
+use local_imageblog\readstate;
 use local_imageblog\rubric;
 use moodle_url;
 use plugin_renderer_base;
@@ -561,13 +562,14 @@ class renderer extends plugin_renderer_base {
     }
 
     /**
-     * Pre-fetch tags, levels, authors, featured images, like totals and the
-     * current user's reactions for a page of posts in a fixed number of
-     * queries, so build_card_context doesn't have to do per-post lookups.
+     * Pre-fetch tags, levels, authors, featured images, like totals, the
+     * current user's reactions, and their read state (read times and
+     * new-comment counts) for a page of posts in a fixed number of queries, so
+     * build_card_context doesn't have to do per-post lookups.
      *
      * @param post[] $posts
      * @return array Keyed by 'tags', 'levels', 'authors', 'images',
-     *               'likecounts' and 'myreactions'.
+     *               'likecounts', 'myreactions', 'reads' and 'newcomments'.
      */
     private function prefetch_card_data(array $posts): array {
         global $DB, $USER;
@@ -578,6 +580,8 @@ class renderer extends plugin_renderer_base {
             'images'      => [],
             'likecounts'  => [],
             'myreactions' => [],
+            'reads'       => [],
+            'newcomments' => [],
         ];
         if (!$posts) {
             return $batch;
@@ -590,6 +594,13 @@ class renderer extends plugin_renderer_base {
         // reactions in another, so the cards never do per-post reaction lookups.
         $batch['likecounts']  = reaction::counts_for_posts($postids, reaction::LIKE);
         $batch['myreactions'] = reaction::user_reactions_for_posts($postids, (int)$USER->id);
+
+        // Read tracking for the signed-in reader: when they last opened each post, and how many
+        // comments have appeared since, both in one query each. Guests are not tracked.
+        if (isloggedin() && !isguestuser()) {
+            $batch['reads']       = readstate::read_times_for_posts($postids, (int)$USER->id);
+            $batch['newcomments'] = readstate::new_comment_counts_for_posts($postids, (int)$USER->id);
+        }
 
         [$pinsql, $pparams] = $DB->get_in_or_equal($postids, SQL_PARAMS_NAMED, 'pid');
 
@@ -682,6 +693,21 @@ class renderer extends plugin_renderer_base {
         $mine      = $batch['myreactions'][$post->id] ?? [];
         $saved     = !empty($mine[reaction::SAVE]);
 
+        // Unread indicators for the signed-in reader. A published post the reader has not opened
+        // and that was published within the recent window earns a "new" badge; a post they have
+        // read shows how many comments have appeared since. Guests see neither.
+        $trackreads     = isloggedin() && !isguestuser();
+        $readtime       = $batch['reads'][$post->id] ?? null;
+        $recentlyposted = $post->timepublished
+            && (time() - (int)$post->timepublished) <= (readstate::NEW_WINDOW_DAYS * DAYSECS);
+        $isunread = $trackreads
+            && $post->status === post::STATUS_PUBLISHED
+            && $readtime === null
+            && $recentlyposted;
+        $newcommentcount = ($trackreads && $readtime !== null)
+            ? (int)($batch['newcomments'][$post->id] ?? 0)
+            : 0;
+
         return [
             'id'            => $post->id,
             'viewurl'       => (new moodle_url('/local/imageblog/view.php', ['id' => $post->id]))->out(false),
@@ -719,6 +745,11 @@ class renderer extends plugin_renderer_base {
             'likecount'     => $likecount,
             'haslikes'      => $likecount > 0,
             'saved'         => $saved,
+            // Unread tracking: a "new" badge for an unread recent post, and a count of comments
+            // added since the reader last opened a post they have read.
+            'isunread'       => $isunread,
+            'hasnewcomments' => $newcommentcount > 0,
+            'newcommentcount' => $newcommentcount,
         ];
     }
 

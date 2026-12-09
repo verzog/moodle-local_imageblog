@@ -27,6 +27,9 @@
     * likecount     int
     * haslikes      bool
     * saved         bool
+    * isunread      bool
+    * hasnewcomments bool
+    * newcommentcount int
     * canreact      bool    — supplied by the enclosing listing scope
     * sesskey       string  — supplied by the enclosing listing scope
     * reactionurl   string  — supplied by the enclosing listing scope
@@ -57,6 +60,9 @@
         "likecount": 3,
         "haslikes": true,
         "saved": false,
+        "isunread": false,
+        "hasnewcomments": true,
+        "newcommentcount": 2,
         "canreact": true,
         "sesskey": "abc123",
         "reactionurl": "https://moodle.local/local/imageblog/reaction_action.php",
@@ -98,6 +104,12 @@
             {{#membersonly}}
             <span class="badge bg-info text-dark ms-1 align-middle">{{#str}}membersonly_badge, local_imageblog{{/str}}</span>
             {{/membersonly}}
+            {{#isunread}}
+            <span class="badge bg-success ms-1 align-middle">{{#str}}unread_badge, local_imageblog{{/str}}</span>
+            {{/isunread}}
+            {{#hasnewcomments}}
+            <span class="badge bg-primary ms-1 align-middle">{{#str}}newcomments, local_imageblog, {{newcommentcount}}{{/str}}</span>
+            {{/hasnewcomments}}
         </h2>
 
         {{#summary}}
