@@ -145,6 +145,7 @@ class renderer extends plugin_renderer_base {
             'lazyimages'    => !empty($post->lazyimages),
             'isdraft'       => !$ispublished,
             'statuslabel'   => get_string('status_' . $post->status, 'local_imageblog'),
+            'membersonly'   => (int)$post->membersonly === 1,
             'canunpublish'  => $canmanage && $ispublished,
             'unpublishurl'  => (new moodle_url(
                 '/local/imageblog/view.php',
@@ -662,6 +663,7 @@ class renderer extends plugin_renderer_base {
             'haslevels'     => !empty($levels),
             'isdraft'       => $post->status === post::STATUS_DRAFT,
             'isarchived'    => $post->status === post::STATUS_ARCHIVED,
+            'membersonly'   => (int)$post->membersonly === 1,
             'statuslabel'   => $post->status !== post::STATUS_PUBLISHED
                 ? get_string('status_' . $post->status, 'local_imageblog')
                 : '',
@@ -784,7 +786,8 @@ class renderer extends plugin_renderer_base {
             $base['statuses'],
             $base['mineonly'],
             $base['viewerid'],
-            $base['canseestatuses']
+            $base['canseestatuses'],
+            $base['canviewmembers']
         );
         if (!empty($base['datefromraw'])) {
             $base['datefrom'] = $base['datefromraw'];

@@ -60,6 +60,19 @@ the project aims to follow [Semantic Versioning](https://semver.org/).
   Moodle 5.0 is no longer supported or tested. CI also reports on Moodle `main`
   (allowed to fail), and the upgrade-path job now runs on Moodle 5.1.
 
+### Security
+- Enforce the members-only flag on posts. iMIS-imported posts are flagged
+  members-only, but the flag was not checked, so any user who could view the
+  blog could read those posts, see them in the listing, and receive them in
+  digest emails. A new `local/imageblog:viewmembersonly` capability now gates
+  them: the post page (`can_view`), the listing (`get_published`), the
+  anonymous RSS feed and the subscription digest all hide members-only posts
+  from anyone without the capability (a post's own author and `editanypost`
+  holders still see their posts), and such posts carry a "Members only" badge.
+  **After upgrading, grant `local/imageblog:viewmembersonly` to your member
+  role(s)** — for example the role your membership sync assigns — or members
+  will no longer see members-only content. By default only managers hold it.
+
 ## [1.0.1] - 2026-10-20
 
 ### Security

@@ -38,6 +38,20 @@ $capabilities = [
         ],
     ],
 
+    // View posts flagged members-only (set on iMIS-imported posts, which carry members-only
+    // content). This is deliberately NOT granted to the 'user' archetype: on an association site
+    // both members and non-members have Moodle accounts, so granting it to every authenticated
+    // user would defeat the restriction. Only 'manager' holds it by default; the site grants it to
+    // the member role(s) — for example the role the membership sync assigns — so members can see
+    // this content. A post's own author and holders of :editanypost can always see their posts.
+    'local/imageblog:viewmembersonly' => [
+        'captype'      => 'read',
+        'contextlevel' => CONTEXT_SYSTEM,
+        'archetypes'   => [
+            'manager' => CAP_ALLOW,
+        ],
+    ],
+
     // Authoring is delegated through the dedicated "Blog author" role (see
     // classes/local/author_role.php) and to managers — not handed to every
     // authenticated user. Granting the 'user' archetype here would let anyone

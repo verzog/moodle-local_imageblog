@@ -20,6 +20,7 @@
     * typelabel     string
     * isdraft       bool
     * isarchived    bool
+    * membersonly   bool
     * statuslabel   string
     * canedit       bool
     * editurl       string
@@ -42,6 +43,7 @@
         "typelabel": "",
         "isdraft": false,
         "isarchived": false,
+        "membersonly": false,
         "statuslabel": "",
         "canedit": true,
         "editurl": "https://moodle.local/local/imageblog/edit.php?id=1"
@@ -79,6 +81,9 @@
             {{#isarchived}}
             <span class="badge bg-secondary ms-1 align-middle">{{statuslabel}}</span>
             {{/isarchived}}
+            {{#membersonly}}
+            <span class="badge bg-info text-dark ms-1 align-middle">{{#str}}membersonly_badge, local_imageblog{{/str}}</span>
+            {{/membersonly}}
         </h2>
 
         {{#summary}}

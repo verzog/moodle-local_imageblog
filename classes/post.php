@@ -42,6 +42,8 @@ class post {
     public int $bodyformat = 1;
     /** @var string draft|scheduled|published|archived */
     public string $status = self::STATUS_DRAFT;
+    /** @var int Whether the post is restricted to members (1) or public (0). */
+    public int $membersonly = 0;
     /** @var int|null Future timestamp when a scheduled post should auto-publish. */
     public ?int $timescheduled = null;
     /** @var int|null */
@@ -136,8 +138,16 @@ class post {
      * @return bool
      */
     public static function can_view(self $post, \context $context): bool {
-        return $post->status === self::STATUS_PUBLISHED
-            || self::can_manage($post, $context);
+        if ($post->status !== self::STATUS_PUBLISHED) {
+            return self::can_manage($post, $context);
+        }
+        // A published members-only post (as iMIS imports are) is visible only to members — holders
+        // of the viewmembersonly capability — and to the post's own author or editors.
+        if ((int)$post->membersonly === 1) {
+            return has_capability('local/imageblog:viewmembersonly', $context)
+                || self::can_manage($post, $context);
+        }
+        return true;
     }
 
     /**
@@ -211,6 +221,19 @@ class post {
             $joins .= ' JOIN {local_imageblog_post_categories} pc ON pc.postid = p.id ';
             $where[]              = 'pc.categoryid = :categoryid';
             $params['categoryid'] = (int)$filters['categoryid'];
+        }
+
+        // Members-only posts are hidden unless the caller says the viewer may see them (the
+        // viewmembersonly capability, resolved by the page). An author always sees their own, and
+        // callers that pass no viewer at all (e.g. the anonymous RSS feed) never see members-only.
+        if (empty($filters['canviewmembers'])) {
+            $viewerid = (int)($filters['viewerid'] ?? 0);
+            if ($viewerid > 0) {
+                $where[]             = '(p.membersonly = 0 OR p.authorid = :mviewerid)';
+                $params['mviewerid'] = $viewerid;
+            } else {
+                $where[] = 'p.membersonly = 0';
+            }
         }
 
         if (!empty($filters['datefrom'])) {
@@ -819,6 +842,7 @@ class post {
         $post->body          = $record->body ?? '';
         $post->bodyformat    = (int)($record->bodyformat ?? FORMAT_HTML);
         $post->status        = $record->status;
+        $post->membersonly   = (int)($record->membersonly ?? 0);
         $post->timescheduled = isset($record->timescheduled) ? (int)$record->timescheduled : null;
         $post->timepublished = isset($record->timepublished) ? (int)$record->timepublished : null;
         $post->timecreated   = (int)$record->timecreated;

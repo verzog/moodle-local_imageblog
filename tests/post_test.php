@@ -256,6 +256,80 @@ final class post_test extends \advanced_testcase {
     }
 
     /**
+     * can_view() hides a published members-only post from a viewer without the viewmembersonly
+     * capability, and shows it once the capability is granted. Non-members-only posts are unaffected.
+     */
+    public function test_can_view_membersonly(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $context = \context_system::instance();
+        $author = $this->getDataGenerator()->create_user();
+        $this->setUser($author);
+
+        $memid = post::save((object)[
+            'title'  => 'Members content',
+            'status' => post::STATUS_PUBLISHED,
+        ], $context);
+        $DB->set_field('local_imageblog_posts', 'membersonly', 1, ['id' => $memid]);
+        $openid = post::save((object)[
+            'title'  => 'Open content',
+            'status' => post::STATUS_PUBLISHED,
+        ], $context);
+        $members = post::get($memid);
+        $open = post::get($openid);
+
+        // A plain authenticated viewer (no capability) sees the open post but not the members-only one.
+        $viewer = $this->getDataGenerator()->create_user();
+        $this->setUser($viewer);
+        $this->assertTrue(post::can_view($open, $context));
+        $this->assertFalse(post::can_view($members, $context));
+
+        // Granting the capability (via a role) reveals the members-only post. Re-set the user so the
+        // access cache reloads with the new assignment before can_view() reads it.
+        $roleid = $this->getDataGenerator()->create_role();
+        assign_capability('local/imageblog:viewmembersonly', CAP_ALLOW, $roleid, $context->id, true);
+        role_assign($roleid, $viewer->id, $context->id);
+        $this->setUser($viewer);
+        $this->assertTrue(post::can_view($members, $context));
+    }
+
+    /**
+     * get_published() hides members-only posts from a non-member, shows them to a member (the
+     * capability resolved by the page) and to the post's own author, and never to the anonymous feed.
+     */
+    public function test_get_published_membersonly_filter(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $context = \context_system::instance();
+        $author = $this->getDataGenerator()->create_user();
+        $this->setUser($author);
+
+        $openid = post::save((object)['title' => 'Open', 'status' => post::STATUS_PUBLISHED], $context);
+        $memid  = post::save((object)['title' => 'Members', 'status' => post::STATUS_PUBLISHED], $context);
+        $DB->set_field('local_imageblog_posts', 'membersonly', 1, ['id' => $memid]);
+
+        $viewer = $this->getDataGenerator()->create_user();
+
+        // A non-member (no capability) sees only the open post.
+        $nonmember = post::get_published(['canviewmembers' => false, 'viewerid' => (int)$viewer->id]);
+        $this->assertSame(1, $nonmember['total']);
+        $this->assertSame($openid, $nonmember['posts'][0]->id);
+
+        // A member (capability resolved by the page) sees both.
+        $member = post::get_published(['canviewmembers' => true, 'viewerid' => (int)$viewer->id]);
+        $this->assertSame(2, $member['total']);
+
+        // The author sees their own members-only post even without the capability.
+        $own = post::get_published(['canviewmembers' => false, 'viewerid' => (int)$author->id]);
+        $this->assertSame(2, $own['total']);
+
+        // The anonymous feed (no viewer, no capability) sees only the open post.
+        $anon = post::get_published();
+        $this->assertSame(1, $anon['total']);
+        $this->assertSame($openid, $anon['posts'][0]->id);
+    }
+
+    /**
      * Status + scope filter narrows to drafts, optionally limited to the viewer's own posts.
      */
     public function test_get_published_status_and_mineonly_filters(): void {

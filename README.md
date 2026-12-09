@@ -100,6 +100,21 @@ publish and edit their **own** blog posts without making them a site manager.
 capability.) Assign or remove the role from _Site administration > Plugins >
 Local plugins > Image blog > Manage blog authors_.
 
+## Members-only posts ##
+
+Posts can be flagged **members-only** (the iMIS import sets this on every post
+it brings in). A members-only post is hidden on the post page, in the listing,
+in the RSS feed and in digest emails from anyone who does not hold the
+`local/imageblog:viewmembersonly` capability; a post's own author and holders of
+`local/imageblog:editanypost` always see their posts, and such posts show a
+_Members only_ badge.
+
+By default only managers hold this capability. **Grant
+`local/imageblog:viewmembersonly` to your member role(s)** — for example the
+role your membership sync assigns — so members can read members-only content.
+Do not grant it to the Authenticated user role unless every logged-in user on
+the site should count as a member.
+
 ## Bulk import and export ##
 
 Two CLI tools share a common CSV format (columns: `title`, `summary`, `body`,

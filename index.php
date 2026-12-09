@@ -80,6 +80,7 @@ $filters = [
     'mineonly'       => $mineonly,
     'viewerid'       => (int)$USER->id,
     'canseestatuses' => $canseestatuses,
+    'canviewmembers' => has_capability('local/imageblog:viewmembersonly', $context) || $canmanage,
 ];
 
 $PAGE->set_context($context);
