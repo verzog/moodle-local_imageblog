@@ -7,6 +7,11 @@ the project aims to follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- A site setting to turn display-time picture grouping on or off (_Group
+  pictures into galleries_, in the plugin's Appearance settings; on by default).
+  When off, `gallery::maybe_group()` leaves a post's pictures exactly as they
+  were entered. The post view now calls `maybe_group()` instead of grouping
+  unconditionally.
 - An **Unread only** facet on the blog listing. The filter bar gains a checkbox
   (for signed-in readers) that narrows the listing to posts the reader has not
   yet opened, regardless of publish date, complementing the per-post _New_

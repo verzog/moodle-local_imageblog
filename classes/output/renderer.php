@@ -142,8 +142,9 @@ class renderer extends plugin_renderer_base {
             'hastypelabel'  => $post->posttype !== post_type::BLOG,
             'typelabel'     => post_type::label($post->posttype),
             // Loose pictures placed one after another are grouped into side-by-side galleries for
-            // display only; grids and rows the import already built are left untouched.
-            'body'          => gallery::group(format_text(
+            // display only (unless an administrator has turned grouping off); grids and rows the
+            // import already built are left untouched.
+            'body'          => gallery::maybe_group(format_text(
                 file_rewrite_pluginfile_urls(
                     $post->body,
                     'pluginfile.php',
