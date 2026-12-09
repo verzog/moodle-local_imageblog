@@ -246,6 +246,24 @@
     margin: 0;
 }
 
+/*
+ * Loose body pictures grouped side by side at display time. On wider screens each sits in a box
+ * of one shape so the row lines up; the picture is contained, never cropped (a clinical picture's
+ * edges can matter). On phones the grid collapses to one column (below), so they keep their shape.
+ */
+.local-imageblog-gallery .figure {
+    margin: 0;
+}
+
+@media (min-width: 768px) {
+    .local-imageblog-post-body .local-imageblog-gallery img {
+        width: 100%;
+        aspect-ratio: 3 / 2;
+        object-fit: contain;
+        background: rgba(0, 0, 0, 0.05);
+    }
+}
+
 .local-imageblog-poll {
     margin: 1rem 0;
 }

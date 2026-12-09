@@ -142,6 +142,21 @@ Read tracking is per user and needs no configuration. The read timestamps are
 stored in `local_imageblog_postreads` and are included in the plugin's privacy
 (GDPR) export and erasure.
 
+## Picture galleries ##
+
+Posts (especially those imported from iMIS) often place their pictures one
+after another, so they would otherwise stack down the page at full width. When
+a post is displayed, two or more consecutive pictures with nothing but
+whitespace between them are grouped into a side-by-side gallery: two as a pair,
+three across, four as two pairs, and larger runs in threes. Pictures that are
+already arranged in a grid or a row — including showcases built during import —
+are left exactly as they are, and a lone picture is never grouped.
+
+The grouping is display-only: it rewrites just the HTML the reader is shown, so
+it needs no re-import and changes nothing stored. Clicking any picture in a post
+opens it at full size. On narrow screens the gallery collapses back to a single
+column.
+
 ## Bulk import and export ##
 
 Two CLI tools share a common CSV format (columns: `title`, `summary`, `body`,

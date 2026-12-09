@@ -28,6 +28,7 @@ use local_imageblog\post;
 use local_imageblog\case_post;
 use local_imageblog\comment;
 use local_imageblog\evaluation;
+use local_imageblog\gallery;
 use local_imageblog\post_type;
 use local_imageblog\reaction;
 use local_imageblog\readstate;
@@ -140,7 +141,9 @@ class renderer extends plugin_renderer_base {
             'title'         => format_string($post->title),
             'hastypelabel'  => $post->posttype !== post_type::BLOG,
             'typelabel'     => post_type::label($post->posttype),
-            'body'          => format_text(
+            // Loose pictures placed one after another are grouped into side-by-side galleries for
+            // display only; grids and rows the import already built are left untouched.
+            'body'          => gallery::group(format_text(
                 file_rewrite_pluginfile_urls(
                     $post->body,
                     'pluginfile.php',
@@ -151,7 +154,7 @@ class renderer extends plugin_renderer_base {
                 ),
                 $post->bodyformat,
                 ['context' => $syscontext]
-            ),
+            )),
             'authorname'    => $author ? fullname($author) : '',
             'datepublished' => $post->timepublished
                 ? userdate($post->timepublished, get_string('strftimedate', 'langconfig'))
