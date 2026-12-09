@@ -24,6 +24,13 @@
     * statuslabel   string
     * canedit       bool
     * editurl       string
+    * likecount     int
+    * haslikes      bool
+    * saved         bool
+    * canreact      bool    — supplied by the enclosing listing scope
+    * sesskey       string  — supplied by the enclosing listing scope
+    * reactionurl   string  — supplied by the enclosing listing scope
+    * returnurl     string  — supplied by the enclosing listing scope
 
     Example context (json):
     {
@@ -46,7 +53,14 @@
         "membersonly": false,
         "statuslabel": "",
         "canedit": true,
-        "editurl": "https://moodle.local/local/imageblog/edit.php?id=1"
+        "editurl": "https://moodle.local/local/imageblog/edit.php?id=1",
+        "likecount": 3,
+        "haslikes": true,
+        "saved": false,
+        "canreact": true,
+        "sesskey": "abc123",
+        "reactionurl": "https://moodle.local/local/imageblog/reaction_action.php",
+        "returnurl": "https://moodle.local/local/imageblog/index.php"
     }
 }}
 <article class="local-imageblog-card">
@@ -105,6 +119,25 @@
             {{/tags}}
         </div>
         {{/hastags}}
+
+        {{#canreact}}
+        <div class="local-imageblog-card__engagement d-flex align-items-center gap-2 mt-2">
+            <span class="local-imageblog-card__likes text-muted small">
+                {{#str}}likes, local_imageblog, {{likecount}}{{/str}}
+            </span>
+            <form method="post" action="{{reactionurl}}" class="d-inline ms-auto">
+                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                <input type="hidden" name="postid" value="{{id}}">
+                <input type="hidden" name="type" value="save">
+                <input type="hidden" name="returnurl" value="{{returnurl}}">
+                <button type="submit"
+                        class="btn btn-sm {{#saved}}btn-secondary{{/saved}}{{^saved}}btn-outline-secondary{{/saved}}"
+                        aria-pressed="{{#saved}}true{{/saved}}{{^saved}}false{{/saved}}">
+                    {{#saved}}{{#str}}saved, local_imageblog{{/str}}{{/saved}}{{^saved}}{{#str}}save, local_imageblog{{/str}}{{/saved}}
+                </button>
+            </form>
+        </div>
+        {{/canreact}}
 
         {{#canedit}}
         <div class="local-imageblog-card__actions mt-2">

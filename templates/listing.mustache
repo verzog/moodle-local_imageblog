@@ -7,7 +7,8 @@
     * cards         array  — see card.mustache
     * hascards      bool
     * filterbar     object — authors, posttypes, assessmentmodes, tags, levels,
-                            categories, keyword, datefrom, dateto, formaction
+                            categories, keyword, datefrom, dateto, formaction,
+                            showsaved, savedonly
     * pagination    object — show, pages, hasprev, hasnext, prevurl, nexturl
     * cancreate     bool
     * newposturl    string
@@ -16,6 +17,10 @@
     * subscribeurl  string
     * rssenabled    bool
     * rssurl        string
+    * canreact      bool   — shared by each card's save form
+    * sesskey       string — shared by each card's save form
+    * reactionurl   string — shared by each card's save form
+    * returnurl     string — this listing URL, for a card save to return to
 
     Example context (json):
     {
@@ -31,7 +36,9 @@
             "categories": [],
             "keyword": "",
             "datefrom": "",
-            "dateto": ""
+            "dateto": "",
+            "showsaved": true,
+            "savedonly": false
         },
         "pagination": {"show": false, "pages": [], "hasprev": false, "hasnext": false, "prevurl": "", "nexturl": ""},
         "cancreate": false,
@@ -40,7 +47,11 @@
         "issubscribed": false,
         "rssenabled": false,
         "rssurl": "https://moodle.local/local/imageblog/rss.php",
-        "subscribeurl": "https://moodle.local/local/imageblog/subscribe.php"
+        "subscribeurl": "https://moodle.local/local/imageblog/subscribe.php",
+        "canreact": true,
+        "sesskey": "abc123",
+        "reactionurl": "https://moodle.local/local/imageblog/reaction_action.php",
+        "returnurl": "https://moodle.local/local/imageblog/index.php"
     }
 }}
 <div class="local-imageblog-listing"
@@ -136,6 +147,18 @@
                         </select>
                     </div>
                     {{/filterbar.showstatus}}
+                    {{#filterbar.showsaved}}
+                    <div class="col-md-3 d-flex align-items-end">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" value="1"
+                                   id="local-imageblog-filter-savedonly" name="savedonly"
+                                   {{#filterbar.savedonly}}checked{{/filterbar.savedonly}}>
+                            <label class="form-check-label small" for="local-imageblog-filter-savedonly">
+                                {{#str}}savedonly, local_imageblog{{/str}}
+                            </label>
+                        </div>
+                    </div>
+                    {{/filterbar.showsaved}}
                 </div>
                 <div class="row g-2">
                     <div class="col-12 d-flex justify-content-end gap-2">

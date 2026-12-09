@@ -7,6 +7,17 @@ the project aims to follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Reader engagement: **likes** and **saved posts** (`local_imageblog\reaction`,
+  table `local_imageblog_reactions`). A reader can like a post (a public total
+  shown on the post page and on its listing card) and save it (a private
+  bookmark); both are one-click POST toggles that need no JavaScript. The
+  listing card carries a Save button and the filter bar gains a _Saved posts
+  only_ checkbox that scopes the listing to the reader's own saved posts. A new
+  `local/imageblog:react` capability (granted to all authenticated users by
+  default) gates both, and a members-only post can only be liked or saved by
+  someone allowed to view it. Likes and saves are covered by the privacy
+  provider (export and erasure). After upgrading, no action is required; adjust
+  the `local/imageblog:react` capability if you want to restrict who can react.
 - A category facet on the blog listing. The filter bar gains a Category
   dropdown listing the taxonomy (subcategories indented beneath their parent);
   choosing one narrows the listing to that category, and choosing a top-level
