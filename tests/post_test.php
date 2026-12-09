@@ -284,8 +284,12 @@ final class post_test extends \advanced_testcase {
         $this->assertTrue(post::can_view($open, $context));
         $this->assertFalse(post::can_view($members, $context));
 
-        // Granting the capability reveals the members-only post.
-        $this->assignUserCapability('local/imageblog:viewmembersonly', $context->id);
+        // Granting the capability (via a role) reveals the members-only post. Re-set the user so the
+        // access cache reloads with the new assignment before can_view() reads it.
+        $roleid = $this->getDataGenerator()->create_role();
+        assign_capability('local/imageblog:viewmembersonly', CAP_ALLOW, $roleid, $context->id, true);
+        role_assign($roleid, $viewer->id, $context->id);
+        $this->setUser($viewer);
         $this->assertTrue(post::can_view($members, $context));
     }
 
