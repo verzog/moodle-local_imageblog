@@ -138,6 +138,10 @@ instead shows how many approved comments have appeared since they last read it
 (for example **3 new comments**), making it easy to spot discussions worth
 returning to. Guests see neither badge.
 
+The filter bar also gains an **Unread only** checkbox (for signed-in readers)
+that narrows the listing to posts the reader has not yet opened, across all
+dates; the choice is preserved across pagination.
+
 Read tracking is per user and needs no configuration. The read timestamps are
 stored in `local_imageblog_postreads` and are included in the plugin's privacy
 (GDPR) export and erasure.

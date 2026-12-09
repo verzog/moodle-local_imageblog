@@ -162,7 +162,8 @@ class post {
      *                       levelid, categoryid, keyword, datefrom, dateto, page,
      *                       statuses (string[]), mineonly (bool),
      *                       viewerid (int), canviewmembers (bool),
-     *                       savedby (int, restrict to posts this user saved)
+     *                       savedby (int, restrict to posts this user saved),
+     *                       unreadby (int, restrict to posts this user has not read)
      * @param int   $perpage
      * @return array With keys 'posts' (post[]) and 'total' (int).
      */
@@ -244,6 +245,15 @@ class post {
             $where[]             = 'rx.userid = :savedby AND rx.reaction = :savedtype';
             $params['savedby']   = (int)$filters['savedby'];
             $params['savedtype'] = reaction::SAVE;
+        }
+
+        // Restrict to posts the given user has not yet opened. NOT EXISTS keeps the result free of
+        // extra rows (a post has at most one read row per user anyway), so it leaves the count and
+        // pagination untouched.
+        if (!empty($filters['unreadby'])) {
+            $where[] = 'NOT EXISTS (SELECT 1 FROM {local_imageblog_postreads} ur
+                                     WHERE ur.postid = p.id AND ur.userid = :unreadby)';
+            $params['unreadby'] = (int)$filters['unreadby'];
         }
 
         if (!empty($filters['datefrom'])) {

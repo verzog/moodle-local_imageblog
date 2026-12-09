@@ -7,6 +7,12 @@ the project aims to follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- An **Unread only** facet on the blog listing. The filter bar gains a checkbox
+  (for signed-in readers) that narrows the listing to posts the reader has not
+  yet opened, regardless of publish date, complementing the per-post _New_
+  badge. The choice is preserved across pagination. Implemented as an
+  `unreadby` filter on `post::get_published()` (a `NOT EXISTS` against
+  `local_imageblog_postreads`); guests and logged-out visitors are unaffected.
 - Display-time picture grouping (`local_imageblog\gallery`). When a post is
   shown, runs of two or more consecutive loose body pictures (with only
   whitespace between them) are grouped into a side-by-side gallery — two as a

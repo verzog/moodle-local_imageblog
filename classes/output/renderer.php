@@ -830,6 +830,10 @@ class renderer extends plugin_renderer_base {
         $showsaved = isloggedin() && !isguestuser()
             && has_capability('local/imageblog:react', \context_system::instance());
 
+        // The "Unread only" checkbox is offered to any logged-in, non-guest reader, since read
+        // tracking applies to them; its checked state persists across submits.
+        $showunread = isloggedin() && !isguestuser();
+
         return [
             'authors'         => $mark($taxonomy['authors'] ?? [], (int)($filters['authorid'] ?? 0)),
             'posttypes'       => $posttypes,
@@ -846,6 +850,8 @@ class renderer extends plugin_renderer_base {
             'statusoptions'   => $statusoptions,
             'showsaved'       => $showsaved,
             'savedonly'       => !empty($filters['savedonly']),
+            'showunread'      => $showunread,
+            'unreadonly'      => !empty($filters['unreadonly']),
             'formaction'      => (new moodle_url('/local/imageblog/index.php'))->out(false),
         ];
     }
@@ -867,6 +873,8 @@ class renderer extends plugin_renderer_base {
 
         // Map our internal filter shape back to the URL param shape: drop
         // page + datetimes + internal flags, swap raw date strings back in.
+        // savedby/unreadby are derived server-side from the savedonly/unreadonly
+        // checkbox params (which are carried), so they stay out of the URL.
         $base = $filters;
         unset(
             $base['page'],
@@ -876,7 +884,9 @@ class renderer extends plugin_renderer_base {
             $base['mineonly'],
             $base['viewerid'],
             $base['canseestatuses'],
-            $base['canviewmembers']
+            $base['canviewmembers'],
+            $base['savedby'],
+            $base['unreadby']
         );
         if (!empty($base['datefromraw'])) {
             $base['datefrom'] = $base['datefromraw'];
