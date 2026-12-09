@@ -333,6 +333,22 @@
         <INDEX NAME="idx_reaction_user" UNIQUE="false" FIELDS="userid, reaction"/>
       </INDEXES>
     </TABLE>
+    <TABLE NAME="local_imageblog_postreads" COMMENT="Tracks when each user last read each post, for unread-post and new-comment indicators">
+      <FIELDS>
+        <FIELD NAME="id"       TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid"   TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="postid"   TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timeread" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="When the user most recently opened the post"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_post" TYPE="foreign" FIELDS="postid" REFTABLE="local_imageblog_posts" REFFIELDS="id"/>
+        <KEY NAME="fk_user" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="idx_postread_unique" UNIQUE="true" FIELDS="userid, postid"/>
+      </INDEXES>
+    </TABLE>
 
   </TABLES>
 </XMLDB>

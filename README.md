@@ -128,6 +128,20 @@ all authenticated users by default. A members-only post can only be liked or
 saved by someone allowed to view it. Likes and saves are stored per user and are
 included in the plugin's privacy (GDPR) export and erasure.
 
+## Unread posts and new comments ##
+
+When a signed-in reader opens a post, the plugin records when they last read it.
+On the blog listing, a post the reader has not yet opened shows a **New** badge
+if it was published within the last 14 days, so a freshly imported back
+catalogue does not light up every card. A post the reader has already opened
+instead shows how many approved comments have appeared since they last read it
+(for example **3 new comments**), making it easy to spot discussions worth
+returning to. Guests see neither badge.
+
+Read tracking is per user and needs no configuration. The read timestamps are
+stored in `local_imageblog_postreads` and are included in the plugin's privacy
+(GDPR) export and erasure.
+
 ## Bulk import and export ##
 
 Two CLI tools share a common CSV format (columns: `title`, `summary`, `body`,
