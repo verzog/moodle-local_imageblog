@@ -100,9 +100,12 @@ class send_subscription_digest extends scheduled_task {
      */
     private static function posts_since(int $since): array {
         global $DB;
+        // Members-only posts are left out of digests: a subscriber is not necessarily a member, and
+        // the digest would otherwise disclose a members-only post's title and summary by email.
         $sql = "SELECT id
                   FROM {local_imageblog_posts}
                  WHERE status = :status
+                   AND membersonly = 0
                    AND timepublished IS NOT NULL
                    AND timepublished > :since
               ORDER BY timepublished DESC";

@@ -15,6 +15,7 @@
     * lazyimages    bool
     * isdraft       bool
     * statuslabel   string
+    * membersonly   bool
     * canunpublish  bool
     * unpublishurl  string
     * canedit       bool
@@ -42,6 +43,7 @@
         "lazyimages": true,
         "isdraft": false,
         "statuslabel": "Published",
+        "membersonly": false,
         "canunpublish": false,
         "unpublishurl": "",
         "canedit": false,
@@ -89,6 +91,12 @@
         <span class="local-imageblog-badge local-imageblog-badge--type">{{typelabel}}</span>
     </div>
     {{/hastypelabel}}
+
+    {{#membersonly}}
+    <div class="local-imageblog-post__membersonly mb-2">
+        <span class="badge bg-info text-dark">{{#str}}membersonly_badge, local_imageblog{{/str}}</span>
+    </div>
+    {{/membersonly}}
 
     <h1 class="local-imageblog-post__title mb-2">{{title}}</h1>
 
