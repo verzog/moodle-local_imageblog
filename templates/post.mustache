@@ -27,6 +27,14 @@
     * iseval        bool
     * evalpanel     object — see eval_panel.mustache
     * comments      object — see comments.mustache
+    * canreact      bool
+    * likecount     int
+    * haslikes      bool
+    * liked         bool
+    * saved         bool
+    * sesskey       string
+    * reactionurl   string
+    * returnurl     string
 
     Example context (json):
     {
@@ -52,7 +60,15 @@
         "casepanel": null,
         "iseval": false,
         "evalpanel": null,
-        "comments": null
+        "comments": null,
+        "canreact": true,
+        "likecount": 3,
+        "haslikes": true,
+        "liked": false,
+        "saved": false,
+        "sesskey": "abc123",
+        "reactionurl": "https://moodle.local/local/imageblog/reaction_action.php",
+        "returnurl": "https://moodle.local/local/imageblog/view.php?id=1"
     }
 }}
 <div class="local-imageblog-post">
@@ -109,6 +125,35 @@
     <div class="local-imageblog-post-body">
         {{{body}}}
     </div>
+
+    {{#canreact}}
+    <div class="local-imageblog-post__engagement d-flex gap-2 my-4 flex-wrap"
+         data-region="local-imageblog-reactions">
+        <form method="post" action="{{reactionurl}}" class="d-inline">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="postid" value="{{id}}">
+            <input type="hidden" name="type" value="like">
+            <input type="hidden" name="returnurl" value="{{returnurl}}">
+            <button type="submit"
+                    class="btn btn-sm {{#liked}}btn-primary{{/liked}}{{^liked}}btn-outline-primary{{/liked}}"
+                    aria-pressed="{{#liked}}true{{/liked}}{{^liked}}false{{/liked}}">
+                {{#liked}}{{#str}}liked, local_imageblog{{/str}}{{/liked}}{{^liked}}{{#str}}like, local_imageblog{{/str}}{{/liked}}
+                <span class="badge bg-light text-dark ms-1">{{likecount}}</span>
+            </button>
+        </form>
+        <form method="post" action="{{reactionurl}}" class="d-inline">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="postid" value="{{id}}">
+            <input type="hidden" name="type" value="save">
+            <input type="hidden" name="returnurl" value="{{returnurl}}">
+            <button type="submit"
+                    class="btn btn-sm {{#saved}}btn-secondary{{/saved}}{{^saved}}btn-outline-secondary{{/saved}}"
+                    aria-pressed="{{#saved}}true{{/saved}}{{^saved}}false{{/saved}}">
+                {{#saved}}{{#str}}saved, local_imageblog{{/str}}{{/saved}}{{^saved}}{{#str}}save, local_imageblog{{/str}}{{/saved}}
+            </button>
+        </form>
+    </div>
+    {{/canreact}}
 
     {{#iscase}}
         {{#casepanel}}

@@ -159,9 +159,10 @@ class post {
      * own drafts without seeing other authors' unpublished work.
      *
      * @param array $filters Keys: authorid, posttype, assessmentmode, tagid,
-     *                       levelid, keyword, datefrom, dateto, page,
+     *                       levelid, categoryid, keyword, datefrom, dateto, page,
      *                       statuses (string[]), mineonly (bool),
-     *                       viewerid (int)
+     *                       viewerid (int), canviewmembers (bool),
+     *                       savedby (int, restrict to posts this user saved)
      * @param int   $perpage
      * @return array With keys 'posts' (post[]) and 'total' (int).
      */
@@ -234,6 +235,15 @@ class post {
             } else {
                 $where[] = 'p.membersonly = 0';
             }
+        }
+
+        // Restrict to posts the given user has saved (bookmarked). The join to a single user's save
+        // rows yields at most one row per post, so it does not inflate the result.
+        if (!empty($filters['savedby'])) {
+            $joins .= ' JOIN {local_imageblog_reactions} rx ON rx.postid = p.id ';
+            $where[]             = 'rx.userid = :savedby AND rx.reaction = :savedtype';
+            $params['savedby']   = (int)$filters['savedby'];
+            $params['savedtype'] = reaction::SAVE;
         }
 
         if (!empty($filters['datefrom'])) {

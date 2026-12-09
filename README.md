@@ -115,6 +115,19 @@ role your membership sync assigns — so members can read members-only content.
 Do not grant it to the Authenticated user role unless every logged-in user on
 the site should count as a member.
 
+## Likes and saved posts ##
+
+Readers can **like** a post (a public endorsement whose running total is shown
+on the post and on its listing card) and **save** it (a private bookmark). Both
+are one-click toggles on the post page; the listing card also carries a Save
+button, and the filter bar gains a **Saved posts only** checkbox that narrows
+the listing to the reader's own saved posts.
+
+Both actions require the `local/imageblog:react` capability, which is granted to
+all authenticated users by default. A members-only post can only be liked or
+saved by someone allowed to view it. Likes and saves are stored per user and are
+included in the plugin's privacy (GDPR) export and erasure.
+
 ## Bulk import and export ##
 
 Two CLI tools share a common CSV format (columns: `title`, `summary`, `body`,

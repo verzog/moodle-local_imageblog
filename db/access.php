@@ -154,6 +154,21 @@ $capabilities = [
         ],
     ],
 
+    // Like a post (a public endorsement) or save it (a private bookmark). A low-risk reader action
+    // with no free text, so it carries no risk flag and is allowed to all authenticated users by
+    // default; a members-only post is still gated by the view check before any reaction is recorded.
+    'local/imageblog:react' => [
+        'captype'      => 'write',
+        'contextlevel' => CONTEXT_SYSTEM,
+        'archetypes'   => [
+            'user'           => CAP_ALLOW,
+            'student'        => CAP_ALLOW,
+            'teacher'        => CAP_ALLOW,
+            'editingteacher' => CAP_ALLOW,
+            'manager'        => CAP_ALLOW,
+        ],
+    ],
+
     // Hide, show or otherwise moderate any comment. A post's own author can always moderate the
     // comments on their post (through local/imageblog:createpost), so this is for site-wide
     // moderators who are not the author.

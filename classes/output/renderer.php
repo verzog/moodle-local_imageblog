@@ -29,6 +29,7 @@ use local_imageblog\case_post;
 use local_imageblog\comment;
 use local_imageblog\evaluation;
 use local_imageblog\post_type;
+use local_imageblog\reaction;
 use local_imageblog\rubric;
 use moodle_url;
 use plugin_renderer_base;
@@ -71,6 +72,9 @@ class renderer extends plugin_renderer_base {
 
         $rssenabled = (bool)get_config('local_imageblog', 'rss_enabled');
 
+        // The current listing URL, so a save toggled from a card returns to the same filtered view.
+        $pageurl = qualified_me();
+
         $context = [
             'cards'      => $cards,
             'hascards'   => !empty($cards),
@@ -84,6 +88,11 @@ class renderer extends plugin_renderer_base {
             'subscribeurl' => (new moodle_url('/local/imageblog/subscribe.php'))->out(false),
             'rssenabled' => $rssenabled,
             'rssurl' => (new moodle_url('/local/imageblog/rss.php'))->out(false),
+            // Engagement scope shared by every card's save form (looked up from card context).
+            'canreact'    => has_capability('local/imageblog:react', \context_system::instance()),
+            'sesskey'     => sesskey(),
+            'reactionurl' => (new moodle_url('/local/imageblog/reaction_action.php'))->out(false),
+            'returnurl'   => $pageurl ?: '',
         ];
 
         return $this->render_from_template('local_imageblog/listing', $context);
@@ -117,6 +126,13 @@ class renderer extends plugin_renderer_base {
         $ispublished = ($post->status === post::STATUS_PUBLISHED);
         $canpostcomment = has_capability('local/imageblog:comment', $syscontext);
         $canmoderatecomments = $canedit || has_capability('local/imageblog:moderatecomments', $syscontext);
+
+        $canreact    = has_capability('local/imageblog:react', $syscontext);
+        $likecount   = reaction::count($post->id, reaction::LIKE);
+        $myreactions = reaction::user_reactions_for_posts([$post->id], (int)$USER->id);
+        $mine        = $myreactions[$post->id] ?? [];
+        $liked       = !empty($mine[reaction::LIKE]);
+        $saved       = !empty($mine[reaction::SAVE]);
 
         $context = [
             'id'            => $post->id,
@@ -165,6 +181,16 @@ class renderer extends plugin_renderer_base {
                 ? $this->build_eval_context($post, (int)$USER->id, $canmanage || ($isowner && $canauthor))
                 : null,
             'comments'      => $this->build_comments_context($post, $canpostcomment, $canmoderatecomments),
+            // Reader engagement: a like toggle (with its running total) and a save toggle, each a
+            // small POST form to reaction_action.php that returns to this page.
+            'canreact'      => $canreact,
+            'likecount'     => $likecount,
+            'haslikes'      => $likecount > 0,
+            'liked'         => $liked,
+            'saved'         => $saved,
+            'sesskey'       => sesskey(),
+            'reactionurl'   => (new moodle_url('/local/imageblog/reaction_action.php'))->out(false),
+            'returnurl'     => (new moodle_url('/local/imageblog/view.php', ['id' => $post->id]))->out(false),
         ];
 
         return $this->render_from_template('local_imageblog/post', $context);
@@ -535,22 +561,35 @@ class renderer extends plugin_renderer_base {
     }
 
     /**
-     * Pre-fetch tags, levels, authors and featured images for a page of posts
-     * in a fixed number of queries, so build_card_context doesn't have to do
-     * per-post lookups.
+     * Pre-fetch tags, levels, authors, featured images, like totals and the
+     * current user's reactions for a page of posts in a fixed number of
+     * queries, so build_card_context doesn't have to do per-post lookups.
      *
      * @param post[] $posts
-     * @return array Keyed by 'tags', 'levels', 'authors' and 'images'.
+     * @return array Keyed by 'tags', 'levels', 'authors', 'images',
+     *               'likecounts' and 'myreactions'.
      */
     private function prefetch_card_data(array $posts): array {
-        global $DB;
-        $batch = ['tags' => [], 'levels' => [], 'authors' => [], 'images' => []];
+        global $DB, $USER;
+        $batch = [
+            'tags'        => [],
+            'levels'      => [],
+            'authors'     => [],
+            'images'      => [],
+            'likecounts'  => [],
+            'myreactions' => [],
+        ];
         if (!$posts) {
             return $batch;
         }
 
         $postids   = array_map(fn($p) => (int)$p->id, $posts);
         $authorids = array_values(array_unique(array_map(fn($p) => (int)$p->authorid, $posts)));
+
+        // Like totals for the whole page in one grouped query, and the current user's own
+        // reactions in another, so the cards never do per-post reaction lookups.
+        $batch['likecounts']  = reaction::counts_for_posts($postids, reaction::LIKE);
+        $batch['myreactions'] = reaction::user_reactions_for_posts($postids, (int)$USER->id);
 
         [$pinsql, $pparams] = $DB->get_in_or_equal($postids, SQL_PARAMS_NAMED, 'pid');
 
@@ -639,6 +678,10 @@ class renderer extends plugin_renderer_base {
         $canedit    = has_capability('local/imageblog:editanypost', $syscontext)
             || ($isowner && has_capability('local/imageblog:createpost', $syscontext));
 
+        $likecount = (int)($batch['likecounts'][$post->id] ?? 0);
+        $mine      = $batch['myreactions'][$post->id] ?? [];
+        $saved     = !empty($mine[reaction::SAVE]);
+
         return [
             'id'            => $post->id,
             'viewurl'       => (new moodle_url('/local/imageblog/view.php', ['id' => $post->id]))->out(false),
@@ -671,6 +714,11 @@ class renderer extends plugin_renderer_base {
             'editurl'       => $canedit
                 ? (new moodle_url('/local/imageblog/edit.php', ['id' => $post->id]))->out(false)
                 : '',
+            // Engagement: the like total is shown on every card; the save toggle is a small POST
+            // form (canreact, sesskey, reactionurl and returnurl come from the listing scope).
+            'likecount'     => $likecount,
+            'haslikes'      => $likecount > 0,
+            'saved'         => $saved,
         ];
     }
 
@@ -743,6 +791,11 @@ class renderer extends plugin_renderer_base {
             }
         }
 
+        // The "Saved posts only" checkbox is offered to any logged-in, non-guest user who may react
+        // (and therefore may have saved posts); its checked state persists across submits.
+        $showsaved = isloggedin() && !isguestuser()
+            && has_capability('local/imageblog:react', \context_system::instance());
+
         return [
             'authors'         => $mark($taxonomy['authors'] ?? [], (int)($filters['authorid'] ?? 0)),
             'posttypes'       => $posttypes,
@@ -757,6 +810,8 @@ class renderer extends plugin_renderer_base {
             'dateto'          => $filters['datetoraw'] ?? '',
             'showstatus'      => !empty($filters['canseestatuses']),
             'statusoptions'   => $statusoptions,
+            'showsaved'       => $showsaved,
+            'savedonly'       => !empty($filters['savedonly']),
             'formaction'      => (new moodle_url('/local/imageblog/index.php'))->out(false),
         ];
     }

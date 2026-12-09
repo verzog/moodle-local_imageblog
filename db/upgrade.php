@@ -425,5 +425,26 @@ function xmldb_local_imageblog_upgrade(int $oldversion): bool {
         upgrade_plugin_savepoint(true, 2026120807, 'local', 'imageblog');
     }
 
+    if ($oldversion < 2026120810) {
+        // Reader reactions (like and save) on posts. One row per (post, user, reaction); the unique
+        // index makes a reaction either present or absent so toggling flips it.
+        $table = new xmldb_table('local_imageblog_reactions');
+        if (!$dbman->table_exists($table)) {
+            $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+            $table->add_field('postid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+            $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+            $table->add_field('reaction', XMLDB_TYPE_CHAR, '10', null, XMLDB_NOTNULL, null, null);
+            $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+            $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+            $table->add_key('fk_post', XMLDB_KEY_FOREIGN, ['postid'], 'local_imageblog_posts', ['id']);
+            $table->add_key('fk_user', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
+            $table->add_index('idx_reaction_unique', XMLDB_INDEX_UNIQUE, ['postid', 'userid', 'reaction']);
+            $table->add_index('idx_reaction_user', XMLDB_INDEX_NOTUNIQUE, ['userid', 'reaction']);
+            $dbman->create_table($table);
+        }
+
+        upgrade_plugin_savepoint(true, 2026120810, 'local', 'imageblog');
+    }
+
     return true;
 }
