@@ -95,6 +95,14 @@ class gallery {
         if (self::has_class($element, self::GRID_CLASS) || self::has_class($element, 'row')) {
             return false;
         }
+        // Only group within an element that accepts block children. Inserting a block gallery
+        // inside a paragraph or other phrasing-content element would, once the browser reparses
+        // the HTML, implicitly close that element and strand the text around it (losing, for
+        // example, a paragraph's alignment). A paragraph made up only of pictures is still handled
+        // whole by its parent, so this does not stop those from grouping.
+        if (!self::accepts_blocks($element)) {
+            return false;
+        }
         $changed = false;
         $run = [];
         foreach (iterator_to_array($element->childNodes) as $child) {
@@ -204,6 +212,23 @@ class gallery {
             }
         }
         return true;
+    }
+
+    /**
+     * Whether an element accepts block-level children, so a gallery div may be inserted among
+     * them. Phrasing-content elements — a paragraph, a heading, a link, inline formatting — do
+     * not, and grouping must not descend into them.
+     *
+     * @param \DOMElement $node The element to check.
+     * @return bool
+     */
+    private static function accepts_blocks(\DOMElement $node): bool {
+        $phrasing = [
+            'p', 'a', 'span', 'em', 'strong', 'b', 'i', 'u', 's', 'small', 'sub', 'sup', 'mark',
+            'cite', 'q', 'abbr', 'code', 'time', 'label', 'button', 'figcaption',
+            'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+        ];
+        return !in_array(strtolower($node->tagName), $phrasing, true);
     }
 
     /**

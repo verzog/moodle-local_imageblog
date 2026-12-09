@@ -114,6 +114,20 @@ final class gallery_test extends \advanced_testcase {
     }
 
     /**
+     * A paragraph that mixes text and inline images is left intact: no block gallery is inserted
+     * inside it (which would break the paragraph and strand its text and formatting).
+     *
+     * @return void
+     */
+    public function test_mixed_paragraph_left_intact(): void {
+        $mixed = '<p style="text-align: center">Before '
+            . '<img src="https://example.org/a.jpg"><img src="https://example.org/b.jpg"> After</p>';
+        $out = gallery::group($mixed);
+        $this->assertSame($mixed, $out);
+        $this->assertStringNotContainsString('local-imageblog-gallery', $out);
+    }
+
+    /**
      * A grid the import already built is not grouped again.
      *
      * @return void
