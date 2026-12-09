@@ -7,6 +7,15 @@ the project aims to follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Display-time picture grouping (`local_imageblog\gallery`). When a post is
+  shown, runs of two or more consecutive loose body pictures (with only
+  whitespace between them) are grouped into a side-by-side gallery — two as a
+  pair, three across, four as two pairs, more in threes — so imported posts that
+  stacked their pictures full width now line them up. Grids and rows already
+  built during import, and lone pictures, are left untouched. The grouping is
+  display-only (it rewrites only the rendered HTML, changes nothing stored, and
+  needs no re-import); clicking a picture still opens it full size. After
+  upgrading, no action is required.
 - Unread tracking for signed-in readers (`local_imageblog\readstate`, table
   `local_imageblog_postreads`). Opening a post records when the reader last read
   it. On the listing, a post the reader has not opened shows a **New** badge when
