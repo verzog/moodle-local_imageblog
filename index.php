@@ -84,6 +84,12 @@ $filters = [
     // Saved-posts-only facet: scope the listing to posts the current user has bookmarked.
     'savedonly'      => optional_param('savedonly', 0, PARAM_BOOL),
     'savedby'        => optional_param('savedonly', 0, PARAM_BOOL) ? (int)$USER->id : 0,
+    // Unread-only facet: scope the listing to posts the current user has not opened. Only logged-in
+    // non-guest readers are tracked, so the facet is a no-op for anyone else.
+    'unreadonly'     => optional_param('unreadonly', 0, PARAM_BOOL),
+    'unreadby'       => (optional_param('unreadonly', 0, PARAM_BOOL) && isloggedin() && !isguestuser())
+        ? (int)$USER->id
+        : 0,
 ];
 
 $PAGE->set_context($context);

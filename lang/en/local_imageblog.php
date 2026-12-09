@@ -360,4 +360,5 @@ $string['timescheduled']         = 'Publish at';
 $string['timescheduled_help']    = 'When the status is "Scheduled", the post will auto-publish at this date and time. Site managers can edit anyone\'s schedule; blog authors can only schedule their own posts.';
 $string['title']                 = 'Title';
 $string['unread_badge']          = 'New';
+$string['unreadonly']            = 'Unread only';
 $string['viewpost']         = 'View post';

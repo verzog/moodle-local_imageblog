@@ -537,4 +537,31 @@ final class post_test extends \advanced_testcase {
         $this->assertTrue(post::can_view($draft, $context));
         $this->assertTrue(post::can_manage($draft, $context));
     }
+
+    /**
+     * get_published()'s unreadby filter restricts the listing to posts the given user has not read.
+     */
+    public function test_get_published_unreadby_filter(): void {
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        $context = \context_system::instance();
+
+        $read   = post::save((object)['title' => 'Read', 'status' => post::STATUS_PUBLISHED], $context);
+        $unread = post::save((object)['title' => 'Unread', 'status' => post::STATUS_PUBLISHED], $context);
+
+        // Mark one post read; the other has no read row for this user.
+        readstate::mark_read($read, (int)$user->id);
+
+        // Without the facet, both published posts are listed.
+        $this->assertSame(2, post::get_published()['total']);
+
+        // With it, only the unopened post remains.
+        $result = post::get_published(['unreadby' => (int)$user->id]);
+        $this->assertSame(1, $result['total']);
+        $this->assertSame($unread, (int)$result['posts'][0]->id);
+
+        // Another user, who has read nothing, sees both posts as unread.
+        $other = $this->getDataGenerator()->create_user();
+        $this->assertSame(2, post::get_published(['unreadby' => (int)$other->id])['total']);
+    }
 }
