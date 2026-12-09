@@ -42,6 +42,8 @@ class post {
     public int $bodyformat = 1;
     /** @var string draft|scheduled|published|archived */
     public string $status = self::STATUS_DRAFT;
+    /** @var int Whether the post is restricted to members (1) or public (0). */
+    public int $membersonly = 0;
     /** @var int|null Future timestamp when a scheduled post should auto-publish. */
     public ?int $timescheduled = null;
     /** @var int|null */
@@ -840,6 +842,7 @@ class post {
         $post->body          = $record->body ?? '';
         $post->bodyformat    = (int)($record->bodyformat ?? FORMAT_HTML);
         $post->status        = $record->status;
+        $post->membersonly   = (int)($record->membersonly ?? 0);
         $post->timescheduled = isset($record->timescheduled) ? (int)$record->timescheduled : null;
         $post->timepublished = isset($record->timepublished) ? (int)$record->timepublished : null;
         $post->timecreated   = (int)$record->timecreated;
