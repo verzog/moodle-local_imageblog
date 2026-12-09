@@ -56,6 +56,10 @@ if (!\local_imageblog\post::can_view($post, $context)) {
 // otherwise fall back to the post itself.
 if ($returnraw !== '') {
     $returnurl = new moodle_url($returnraw);
+    // A save/unsave can change which posts the listing holds (and so how many pages it has), so
+    // drop any page offset: otherwise unsaving the last card on a later page of "Saved posts only"
+    // would land on a now-empty page with no pagination to get back. The reader returns to page 1.
+    $returnurl->remove_params(['page']);
 } else {
     $returnurl = new moodle_url('/local/imageblog/view.php', ['id' => $postid]);
 }
