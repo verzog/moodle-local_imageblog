@@ -161,6 +161,11 @@ it needs no re-import and changes nothing stored. Clicking any picture in a post
 opens it at full size. On narrow screens the gallery collapses back to a single
 column.
 
+Grouping is on by default and can be turned off site-wide under **Site
+administration → Plugins → Local plugins → Image blog**, with the _Group
+pictures into galleries_ setting (in the Appearance section). Turning it off
+leaves every post's pictures exactly as they were entered.
+
 ## Bulk import and export ##
 
 Two CLI tools share a common CSV format (columns: `title`, `summary`, `body`,

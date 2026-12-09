@@ -128,6 +128,28 @@ final class gallery_test extends \advanced_testcase {
     }
 
     /**
+     * maybe_group() groups by default and when enabled, but returns the input untouched when an
+     * administrator has turned grouping off.
+     *
+     * @return void
+     */
+    public function test_maybe_group_respects_setting(): void {
+        $this->resetAfterTest();
+        $two = $this->figure('a.jpg') . $this->figure('b.jpg');
+
+        // Unset (fresh install): grouping is on by default.
+        $this->assertStringContainsString('local-imageblog-gallery', gallery::maybe_group($two));
+
+        // Explicitly enabled: still groups.
+        set_config('gallery_grouping_enabled', 1, 'local_imageblog');
+        $this->assertStringContainsString('local-imageblog-gallery', gallery::maybe_group($two));
+
+        // Explicitly disabled: returns the input unchanged.
+        set_config('gallery_grouping_enabled', 0, 'local_imageblog');
+        $this->assertSame($two, gallery::maybe_group($two));
+    }
+
+    /**
      * A grid the import already built is not grouped again.
      *
      * @return void

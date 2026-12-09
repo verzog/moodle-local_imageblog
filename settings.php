@@ -155,6 +155,12 @@ if ($hassiteconfig) {
         get_string('appearance_heading', 'local_imageblog'),
         get_string('appearance_heading_desc', 'local_imageblog')
     ));
+    $settings->add(new admin_setting_configcheckbox(
+        'local_imageblog/gallery_grouping_enabled',
+        get_string('gallery_grouping_enabled', 'local_imageblog'),
+        get_string('gallery_grouping_enabled_desc', 'local_imageblog'),
+        1
+    ));
     $settings->add(new admin_setting_configtextarea(
         'local_imageblog/customcss',
         get_string('customcss', 'local_imageblog'),

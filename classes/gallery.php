@@ -39,6 +39,25 @@ class gallery {
     /** @var string The grid class that already carries the column layout in styles.css. */
     const GRID_CLASS = 'local-imageblog-grid';
 
+    /** @var string The admin setting that enables display-time grouping. */
+    const SETTING_ENABLED = 'gallery_grouping_enabled';
+
+    /**
+     * Group the pictures unless an administrator has turned the feature off. Grouping is on by
+     * default, so only an explicit "off" setting skips it; this is the entry point the post view
+     * uses.
+     *
+     * @param string $html The post body HTML (already passed through format_text()).
+     * @return string The grouped HTML, or the input unchanged when grouping is off or there was
+     *                nothing to group.
+     */
+    public static function maybe_group(string $html): string {
+        if ((string)get_config('local_imageblog', self::SETTING_ENABLED) === '0') {
+            return $html;
+        }
+        return self::group($html);
+    }
+
     /**
      * How many columns a group of the given size is laid out in: two or four pictures as pairs,
      * everything else in threes.
