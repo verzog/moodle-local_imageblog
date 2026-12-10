@@ -574,7 +574,7 @@ final class post_test extends \advanced_testcase {
         $this->setUser($user);
         $context = \context_system::instance();
 
-        // sourcetemplate is import-only metadata, so stamp it directly on saved posts.
+        // The sourcetemplate column is import-only metadata, so stamp it directly on saved posts.
         $case   = post::save((object)['title' => 'Case', 'status' => post::STATUS_PUBLISHED], $context);
         $legacy = post::save((object)['title' => 'Legacy', 'status' => post::STATUS_PUBLISHED], $context);
         $plain  = post::save((object)['title' => 'Plain', 'status' => post::STATUS_PUBLISHED], $context);
