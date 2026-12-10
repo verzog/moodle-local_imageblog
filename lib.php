@@ -146,11 +146,22 @@ function local_imageblog_get_taxonomy(): array {
         ];
     }, \local_imageblog\category::all());
 
+    // Distinct iMIS source templates present on any post, for the editor-only Template facet.
+    // Empty on a site that has never imported from iMIS, which hides the facet.
+    $templaterecords = $DB->get_fieldset_sql(
+        "SELECT DISTINCT sourcetemplate
+           FROM {local_imageblog_posts}
+          WHERE sourcetemplate IS NOT NULL AND sourcetemplate <> ''
+       ORDER BY sourcetemplate ASC"
+    );
+    $sourcetemplates = array_values(array_map('strval', $templaterecords));
+
     return [
-        'authors'    => array_values($authors),
-        'tags'       => array_values($tags),
-        'levels'     => array_values($levels),
-        'categories' => array_values($categories),
+        'authors'         => array_values($authors),
+        'tags'            => array_values($tags),
+        'levels'          => array_values($levels),
+        'categories'      => array_values($categories),
+        'sourcetemplates' => $sourcetemplates,
     ];
 }
 

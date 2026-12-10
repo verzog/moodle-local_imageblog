@@ -7,6 +7,13 @@ the project aims to follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- A **Template** facet on the blog listing. The filter bar gains a dropdown of
+  the iMIS source templates found on posts (the template name, or _Legacy_/
+  _Other_), letting editors scope the listing to one of them. It is shown only to
+  users who can author or manage posts, and only once at least one imported post
+  carries a template, so ordinary readers never see it and a site that never
+  imported from iMIS is unaffected. Implemented as a `sourcetemplate` filter on
+  `post::get_published()`; the choice is preserved across pagination.
 - A site setting to turn display-time picture grouping on or off (_Group
   pictures into galleries_, in the plugin's Appearance settings; on by default).
   When off, `gallery::maybe_group()` leaves a post's pictures exactly as they

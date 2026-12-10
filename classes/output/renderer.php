@@ -826,6 +826,20 @@ class renderer extends plugin_renderer_base {
             }
         }
 
+        // The Template facet lists the iMIS source templates found on posts. It is offered only to
+        // the authors/managers who may widen the status scope (canseestatuses), and only once at
+        // least one imported post carries a template, so a site that never imported never sees it.
+        $currenttemplate = (string)($filters['sourcetemplate'] ?? '');
+        $sourcetemplates = [];
+        foreach (($taxonomy['sourcetemplates'] ?? []) as $name) {
+            $sourcetemplates[] = [
+                'value'    => $name,
+                'label'    => $name,
+                'selected' => $name === $currenttemplate,
+            ];
+        }
+        $showtemplate = !empty($filters['canseestatuses']) && !empty($sourcetemplates);
+
         // The "Saved posts only" checkbox is offered to any logged-in, non-guest user who may react
         // (and therefore may have saved posts); its checked state persists across submits.
         $showsaved = isloggedin() && !isguestuser()
@@ -849,6 +863,8 @@ class renderer extends plugin_renderer_base {
             'dateto'          => $filters['datetoraw'] ?? '',
             'showstatus'      => !empty($filters['canseestatuses']),
             'statusoptions'   => $statusoptions,
+            'showtemplate'    => $showtemplate,
+            'sourcetemplates' => $sourcetemplates,
             'showsaved'       => $showsaved,
             'savedonly'       => !empty($filters['savedonly']),
             'showunread'      => $showunread,

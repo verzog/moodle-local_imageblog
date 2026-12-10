@@ -8,7 +8,8 @@
     * hascards      bool
     * filterbar     object — authors, posttypes, assessmentmodes, tags, levels,
                             categories, keyword, datefrom, dateto, formaction,
-                            showsaved, savedonly, showunread, unreadonly
+                            showsaved, savedonly, showunread, unreadonly,
+                            showtemplate, sourcetemplates
     * pagination    object — show, pages, hasprev, hasnext, prevurl, nexturl
     * cancreate     bool
     * newposturl    string
@@ -40,7 +41,9 @@
             "showsaved": true,
             "savedonly": false,
             "showunread": true,
-            "unreadonly": false
+            "unreadonly": false,
+            "showtemplate": false,
+            "sourcetemplates": []
         },
         "pagination": {"show": false, "pages": [], "hasprev": false, "hasnext": false, "prevurl": "", "nexturl": ""},
         "cancreate": false,
@@ -149,6 +152,17 @@
                         </select>
                     </div>
                     {{/filterbar.showstatus}}
+                    {{#filterbar.showtemplate}}
+                    <div class="col-md-3">
+                        <label class="form-label small text-muted" for="local-imageblog-filter-template">{{#str}}sourcetemplate, local_imageblog{{/str}}</label>
+                        <select id="local-imageblog-filter-template" name="sourcetemplate" class="form-select form-select-sm">
+                            <option value="">{{#str}}selectsourcetemplate, local_imageblog{{/str}}</option>
+                            {{#filterbar.sourcetemplates}}
+                            <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
+                            {{/filterbar.sourcetemplates}}
+                        </select>
+                    </div>
+                    {{/filterbar.showtemplate}}
                     {{#filterbar.showsaved}}
                     <div class="col-md-3 d-flex align-items-end">
                         <div class="form-check">
