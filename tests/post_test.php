@@ -592,4 +592,30 @@ final class post_test extends \advanced_testcase {
         // A template no post carries returns nothing.
         $this->assertSame(0, post::get_published(['sourcetemplate' => 'Nope'])['total']);
     }
+
+    /**
+     * The order filter flips the publish-date sort; the default is newest first.
+     */
+    public function test_get_published_order_filter(): void {
+        global $DB;
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        $context = \context_system::instance();
+
+        $older = post::save((object)['title' => 'Older', 'status' => post::STATUS_PUBLISHED], $context);
+        $newer = post::save((object)['title' => 'Newer', 'status' => post::STATUS_PUBLISHED], $context);
+        // Stamp distinct publish dates so the sort is deterministic rather than tied on "now".
+        $DB->set_field('local_imageblog_posts', 'timepublished', 1000, ['id' => $older]);
+        $DB->set_field('local_imageblog_posts', 'timepublished', 2000, ['id' => $newer]);
+
+        // Default (and an explicit desc) lists the newest post first.
+        $default = post::get_published();
+        $this->assertSame([$newer, $older], array_map(fn($p) => (int)$p->id, $default['posts']));
+        $desc = post::get_published(['order' => 'desc']);
+        $this->assertSame([$newer, $older], array_map(fn($p) => (int)$p->id, $desc['posts']));
+
+        // Ascending lists the oldest post first.
+        $asc = post::get_published(['order' => 'asc']);
+        $this->assertSame([$older, $newer], array_map(fn($p) => (int)$p->id, $asc['posts']));
+    }
 }

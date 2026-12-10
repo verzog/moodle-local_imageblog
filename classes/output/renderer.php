@@ -826,6 +826,22 @@ class renderer extends plugin_renderer_base {
             }
         }
 
+        // Publish-date sort facet, offered to every reader. Defaults to newest first; the chosen
+        // direction persists across submits and pagination.
+        $currentorder = ((string)($filters['order'] ?? 'desc') === 'asc') ? 'asc' : 'desc';
+        $sortoptions = [
+            [
+                'value'    => 'desc',
+                'label'    => get_string('sortnewest', 'local_imageblog'),
+                'selected' => $currentorder === 'desc',
+            ],
+            [
+                'value'    => 'asc',
+                'label'    => get_string('sortoldest', 'local_imageblog'),
+                'selected' => $currentorder === 'asc',
+            ],
+        ];
+
         // The Template facet lists the iMIS source templates found on posts. It is offered only to
         // the authors/managers who may widen the status scope (canseestatuses), and only once at
         // least one imported post carries a template, so a site that never imported never sees it.
@@ -865,6 +881,7 @@ class renderer extends plugin_renderer_base {
             'statusoptions'   => $statusoptions,
             'showtemplate'    => $showtemplate,
             'sourcetemplates' => $sourcetemplates,
+            'sortoptions'     => $sortoptions,
             'showsaved'       => $showsaved,
             'savedonly'       => !empty($filters['savedonly']),
             'showunread'      => $showunread,
@@ -914,6 +931,10 @@ class renderer extends plugin_renderer_base {
         unset($base['datefromraw'], $base['datetoraw']);
         if (empty($base['status'])) {
             unset($base['status']);
+        }
+        // The default sort needs no URL param; only a non-default 'asc' is carried.
+        if (($base['order'] ?? 'desc') !== 'asc') {
+            unset($base['order']);
         }
 
         $url = function (int $p) use ($base): string {

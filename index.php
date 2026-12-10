@@ -70,6 +70,8 @@ $filters = [
     'levelid'        => optional_param('levelid', 0, PARAM_INT),
     'categoryid'     => optional_param('categoryid', 0, PARAM_INT),
     'keyword'        => optional_param('keyword', '', PARAM_RAW_TRIMMED),
+    // Publish-date sort direction; anything but an explicit 'asc' keeps the newest-first default.
+    'order'          => optional_param('order', 'desc', PARAM_ALPHA) === 'asc' ? 'asc' : 'desc',
     'datefrom'       => $datefrom ?: 0,
     'dateto'         => $dateto ?: 0,
     'datefromraw'    => $datefromraw,

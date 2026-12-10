@@ -165,7 +165,9 @@ class post {
      *                       savedby (int, restrict to posts this user saved),
      *                       unreadby (int, restrict to posts this user has not read),
      *                       sourcetemplate (string, restrict to posts imported from
-     *                       this iMIS source template)
+     *                       this iMIS source template),
+     *                       order (string 'asc'|'desc', publish-date sort direction;
+     *                       defaults to 'desc', newest first)
      * @param int   $perpage
      * @return array With keys 'posts' (post[]) and 'total' (int).
      */
@@ -291,6 +293,10 @@ class post {
         $wheresql = implode(' AND ', $where);
         $page     = max(0, (int)($filters['page'] ?? 0));
 
+        // Publish-date sort direction. Only the two whitelisted keywords ever reach the SQL, so
+        // interpolating $dir is safe; anything but an explicit 'asc' keeps the newest-first default.
+        $dir = ((string)($filters['order'] ?? 'desc') === 'asc') ? 'ASC' : 'DESC';
+
         // Fetch ids first so the DISTINCT only operates on the id +
         // sort-key columns — DISTINCT over the full row would have to sort
         // body/summary text columns and is rejected by Postgres.
@@ -299,7 +305,7 @@ class post {
                     FROM {local_imageblog_posts} p
                     $joins
                    WHERE $wheresql
-                ORDER BY sortkey DESC, p.id DESC";
+                ORDER BY sortkey $dir, p.id $dir";
 
         $countsql = "SELECT COUNT(DISTINCT p.id)
                        FROM {local_imageblog_posts} p
