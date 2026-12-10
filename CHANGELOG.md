@@ -6,6 +6,8 @@ the project aims to follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-10
+
 ### Added
 - A **Sort by** facet on the blog listing. The filter bar gains a dropdown that
   orders posts by publish date, _Newest first_ (the default) or _Oldest first_,

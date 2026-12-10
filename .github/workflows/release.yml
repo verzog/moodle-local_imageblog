@@ -1,0 +1,42 @@
+name: Release zip
+
+# When a GitHub release is published, build the installable plugin zip from the
+# release tag and attach it. The tag (with its leading "v" stripped) must match
+# $plugin->release in version.php, so a mistyped tag fails fast instead of
+# shipping a mislabelled zip.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@v4
+        with:
+          # Full history so the tag object is present for git archive.
+          fetch-depth: 0
+
+      - name: Build and attach the plugin zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          # Parse the declared release out of version.php rather than executing it
+          # (the file references Moodle constants that only exist inside Moodle).
+          release=$(grep -oP "\$plugin->release\s*=\s*'\K[^']+" version.php)
+          if [ "${TAG#v}" != "$release" ]; then
+            echo "Tag ${TAG} (without the leading v: ${TAG#v}) does not match \$plugin->release (${release})." >&2
+            exit 1
+          fi
+          # The zip's root folder must be the plugin's directory name (imageblog),
+          # not the repository name, or Moodle's "Install plugins" rejects it.
+          zip="local_imageblog-${TAG}.zip"
+          git archive --format=zip --prefix=imageblog/ -o "${zip}" "${TAG}"
+          gh release upload "${TAG}" "${zip}" --clobber
