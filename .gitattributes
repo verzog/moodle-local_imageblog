@@ -1,2 +1,10 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Normalise text files and force LF endings on checkout (a Windows checkout
+# would otherwise introduce CRLF, which the CI line-ending check rejects).
+* text=auto eol=lf
+
+# Keep development-only files out of the release zip (git archive) and GitHub's
+# automatic "Source code" archives.
+/.github        export-ignore
+/tests          export-ignore
+/.gitattributes export-ignore
+/.gitignore     export-ignore
