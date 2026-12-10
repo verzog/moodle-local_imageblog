@@ -163,7 +163,9 @@ class post {
      *                       statuses (string[]), mineonly (bool),
      *                       viewerid (int), canviewmembers (bool),
      *                       savedby (int, restrict to posts this user saved),
-     *                       unreadby (int, restrict to posts this user has not read)
+     *                       unreadby (int, restrict to posts this user has not read),
+     *                       sourcetemplate (string, restrict to posts imported from
+     *                       this iMIS source template)
      * @param int   $perpage
      * @return array With keys 'posts' (post[]) and 'total' (int).
      */
@@ -203,6 +205,13 @@ class post {
         if (!empty($filters['assessmentmode']) && post_type::is_valid_mode((string)$filters['assessmentmode'])) {
             $where[]                  = 'p.assessmentmode = :assessmentmode';
             $params['assessmentmode'] = (string)$filters['assessmentmode'];
+        }
+
+        // Source template is the iMIS Smart Blogs template an imported post was built from (or
+        // 'Legacy'/'Other'); the facet lets editors scope the listing to one of those templates.
+        if (!empty($filters['sourcetemplate'])) {
+            $where[]                  = 'p.sourcetemplate = :sourcetemplate';
+            $params['sourcetemplate'] = (string)$filters['sourcetemplate'];
         }
 
         if (!empty($filters['tagid'])) {

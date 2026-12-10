@@ -146,6 +146,17 @@ Read tracking is per user and needs no configuration. The read timestamps are
 stored in `local_imageblog_postreads` and are included in the plugin's privacy
 (GDPR) export and erasure.
 
+## Filtering by source template ##
+
+Posts imported from iMIS Smart Blogs record the source template they were built
+from (or _Legacy_/_Other_ when none matches). The filter bar gains a **Template**
+dropdown that scopes the listing to one of those templates, which helps editors
+triage imported content — for example finding every post built from a particular
+layout, or everything that fell back to _Legacy_. The dropdown is shown only to
+users who can author or manage posts, and only once at least one imported post
+carries a template, so ordinary readers never see it and a site that has never
+imported from iMIS is unaffected. The choice is preserved across pagination.
+
 ## Picture galleries ##
 
 Posts (especially those imported from iMIS) often place their pictures one

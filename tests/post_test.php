@@ -564,4 +564,32 @@ final class post_test extends \advanced_testcase {
         $other = $this->getDataGenerator()->create_user();
         $this->assertSame(2, post::get_published(['unreadby' => (int)$other->id])['total']);
     }
+
+    /**
+     * The sourcetemplate filter restricts the listing to posts imported from one iMIS template.
+     */
+    public function test_get_published_sourcetemplate_filter(): void {
+        global $DB;
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        $context = \context_system::instance();
+
+        // The sourcetemplate column is import-only metadata, so stamp it directly on saved posts.
+        $case   = post::save((object)['title' => 'Case', 'status' => post::STATUS_PUBLISHED], $context);
+        $legacy = post::save((object)['title' => 'Legacy', 'status' => post::STATUS_PUBLISHED], $context);
+        $plain  = post::save((object)['title' => 'Plain', 'status' => post::STATUS_PUBLISHED], $context);
+        $DB->set_field('local_imageblog_posts', 'sourcetemplate', 'Case', ['id' => $case]);
+        $DB->set_field('local_imageblog_posts', 'sourcetemplate', 'Legacy', ['id' => $legacy]);
+
+        // Without the facet, every published post is listed.
+        $this->assertSame(3, post::get_published()['total']);
+
+        // With it, only the posts built from that template remain.
+        $result = post::get_published(['sourcetemplate' => 'Case']);
+        $this->assertSame(1, $result['total']);
+        $this->assertSame($case, (int)$result['posts'][0]->id);
+
+        // A template no post carries returns nothing.
+        $this->assertSame(0, post::get_published(['sourcetemplate' => 'Nope'])['total']);
+    }
 }

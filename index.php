@@ -81,6 +81,9 @@ $filters = [
     'viewerid'       => (int)$USER->id,
     'canseestatuses' => $canseestatuses,
     'canviewmembers' => has_capability('local/imageblog:viewmembersonly', $context) || $canmanage,
+    // Source-template facet: iMIS provenance metadata, so it is honoured only for the
+    // authors/managers who may already widen the status scope (ordinary readers never see it).
+    'sourcetemplate' => $canseestatuses ? optional_param('sourcetemplate', '', PARAM_RAW_TRIMMED) : '',
     // Saved-posts-only facet: scope the listing to posts the current user has bookmarked.
     'savedonly'      => optional_param('savedonly', 0, PARAM_BOOL),
     'savedby'        => optional_param('savedonly', 0, PARAM_BOOL) ? (int)$USER->id : 0,
