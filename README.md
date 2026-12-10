@@ -146,6 +146,12 @@ Read tracking is per user and needs no configuration. The read timestamps are
 stored in `local_imageblog_postreads` and are included in the plugin's privacy
 (GDPR) export and erasure.
 
+## Sorting ##
+
+The filter bar has a **Sort by** dropdown that orders the listing by publish date,
+**Newest first** (the default) or **Oldest first**. The choice persists across
+filtering and pagination. It is available to every reader.
+
 ## Filtering by source template ##
 
 Posts imported from iMIS Smart Blogs record the source template they were built

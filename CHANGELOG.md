@@ -7,6 +7,11 @@ the project aims to follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- A **Sort by** facet on the blog listing. The filter bar gains a dropdown that
+  orders posts by publish date, _Newest first_ (the default) or _Oldest first_,
+  for every reader. Implemented as an `order` filter on `post::get_published()`
+  (applied to the existing publish-date sort key); the choice persists across
+  filtering and pagination, and the default direction is left out of URLs.
 - A **Template** facet on the blog listing. The filter bar gains a dropdown of
   the iMIS source templates found on posts (the template name, or _Legacy_/
   _Other_), letting editors scope the listing to one of them. It is shown only to

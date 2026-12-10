@@ -9,7 +9,7 @@
     * filterbar     object — authors, posttypes, assessmentmodes, tags, levels,
                             categories, keyword, datefrom, dateto, formaction,
                             showsaved, savedonly, showunread, unreadonly,
-                            showtemplate, sourcetemplates
+                            showtemplate, sourcetemplates, sortoptions
     * pagination    object — show, pages, hasprev, hasnext, prevurl, nexturl
     * cancreate     bool
     * newposturl    string
@@ -43,7 +43,8 @@
             "showunread": true,
             "unreadonly": false,
             "showtemplate": false,
-            "sourcetemplates": []
+            "sourcetemplates": [],
+            "sortoptions": []
         },
         "pagination": {"show": false, "pages": [], "hasprev": false, "hasnext": false, "prevurl": "", "nexturl": ""},
         "cancreate": false,
@@ -141,6 +142,14 @@
                         <input id="local-imageblog-filter-keyword" type="text" name="keyword"
                                class="form-control form-control-sm"
                                value="{{filterbar.keyword}}">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small text-muted" for="local-imageblog-filter-order">{{#str}}sortby, local_imageblog{{/str}}</label>
+                        <select id="local-imageblog-filter-order" name="order" class="form-select form-select-sm">
+                            {{#filterbar.sortoptions}}
+                            <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
+                            {{/filterbar.sortoptions}}
+                        </select>
                     </div>
                     {{#filterbar.showstatus}}
                     <div class="col-md-3">
