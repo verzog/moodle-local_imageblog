@@ -30,7 +30,7 @@ jobs:
           set -euo pipefail
           # Parse the declared release out of version.php rather than executing it
           # (the file references Moodle constants that only exist inside Moodle).
-          release=$(grep -oP "\$plugin->release\s*=\s*'\K[^']+" version.php)
+          release=$(grep -oP "[$]plugin->release\s*=\s*'\K[^']+" version.php)
           if [ "${TAG#v}" != "$release" ]; then
             echo "Tag ${TAG} (without the leading v: ${TAG#v}) does not match \$plugin->release (${release})." >&2
             exit 1
